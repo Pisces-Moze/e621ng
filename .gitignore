@@ -29,6 +29,7 @@ doc/*
 # Runtime files
 /log
 tmp/*
+/storage/upstream_mirror/
 tmp/*.jpg
 tmp/*.png
 public/data
@@ -49,3 +50,9 @@ test/reports
 
 # Local docs
 /docs
+
+# Instance configuration and runtime state
+/.deploy/
+/docker-compose.override.yml
+/storage/
+/public/p6-douyin/.*.orig

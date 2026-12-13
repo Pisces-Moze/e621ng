@@ -81,6 +81,12 @@ Rails.application.configure do # rubocop:disable Metrics/BlockLength
 
   config.hosts << "e621ng.local"
 
+  # Extra allowed hosts (comma-separated), e.g. "mirror.example.org".
+  # Lets reverse-proxied domains in without editing code.
+  ENV.fetch("RAILS_ALLOWED_HOSTS", "").split(",").map(&:strip).reject(&:empty?).each do |allowed_host|
+    config.hosts << allowed_host
+  end
+
   # Allow access from GitHub Codespaces, if applicable
   if ENV["CODESPACES"].present? && ENV.fetch("CODESPACES", "false") == "true"
     codespace_name = ENV.key?("CODESPACE_NAME") ? Regexp.escape(ENV["CODESPACE_NAME"]) : ".*"

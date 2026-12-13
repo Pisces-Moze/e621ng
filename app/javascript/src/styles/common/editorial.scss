@@ -1,0 +1,370 @@
+.novel-page {
+  max-width: 76rem;
+  margin-inline: auto;
+  padding: clamp(.75rem, 3vw, 2rem);
+  overflow-wrap: anywhere;
+
+  > h1 { margin-block: 1.25rem .75rem; }
+}
+
+.novel-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .55rem 1rem;
+
+  form { margin: 0; }
+}
+
+.novel-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+  gap: clamp(.75rem, 2vw, 1.5rem);
+}
+
+.novel-tile {
+  min-width: 0;
+  h2 { font-size: 1.15rem; margin-block: .65rem .25rem; }
+  p { color: var(--color-text-muted); margin-block: .25rem; }
+}
+
+.novel-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: var(--ui-radius);
+  background: var(--color-section);
+}
+
+.novel-cover-placeholder {
+  display: grid;
+  place-items: center;
+  font-size: 3rem;
+  font-weight: 800;
+}
+
+.novel-reader-header,
+.novel-reader,
+.novel-editor {
+  max-width: 46rem;
+  margin: 1.5rem auto;
+}
+
+.novel-reader-header {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(.75rem, 3vw, 1.5rem);
+  padding: 1rem;
+  border-bottom: 1px solid var(--color-table-border);
+
+  .novel-cover { width: clamp(3.5rem, 15vw, 7rem); flex: none; }
+}
+
+.novel-reader {
+  > * + * { margin-block-start: 1.25rem; }
+  article {
+    padding: clamp(.85rem, 3vw, 2rem);
+    background: var(--color-foreground);
+    border: 1px solid var(--color-table-border);
+    border-radius: var(--ui-radius);
+  }
+}
+
+.novel-prose { overflow-wrap: anywhere; line-height: 1.9; }
+.novel-prose-plain { white-space: pre-wrap; }
+
+.novel-editor {
+  display: grid;
+  gap: 1rem;
+
+  label, small { display: block; margin-block: .25rem; }
+  input, textarea { width: 100%; box-sizing: border-box; }
+  textarea { resize: vertical; line-height: 1.65; }
+}
+
+.novel-editor-cover { display: block; max-width: 8rem; max-height: 12rem; object-fit: contain; }
+
+.novel-tag-editor {
+  min-width: 0;
+  padding: .75rem;
+  border: 1px solid var(--color-table-border);
+  border-radius: var(--ui-radius);
+
+  > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .6rem; }
+}
+
+.novel-tag-groups {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: .35rem .65rem;
+  align-items: baseline;
+  margin-block: .75rem;
+  dt { color: var(--color-text-muted); }
+  dd { display: flex; flex-wrap: wrap; gap: .3rem; margin: 0; }
+}
+
+.novel-tag {
+  display: inline-block;
+  padding: .13rem .45rem;
+  border-radius: var(--ui-radius-sm);
+  background: var(--color-section);
+  color: var(--color-text);
+  border-inline-start: 3px solid var(--tag-accent, #858f9e);
+}
+.novel-tag--genre { --tag-accent: #40a498; }
+.novel-tag--artist { --tag-accent: #d8a257; }
+.novel-tag--copyright { --tag-accent: #b27bd0; }
+.novel-tag--character { --tag-accent: #61a67a; }
+.novel-tag--species { --tag-accent: #d27662; }
+.novel-tag--lore { --tag-accent: #688ebf; }
+.novel-tag--meta { --tag-accent: #b49965; }
+
+.novel-studio { max-width: 68rem; }
+.novel-filters {
+  position: relative;
+  margin-block: .75rem 1.25rem;
+  padding: .85rem;
+  border: 1px solid var(--color-table-border);
+  border-radius: var(--ui-radius);
+  background: var(--color-section);
+
+  .st-button { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; }
+}
+
+.novel-filter-search {
+  display: flex;
+  gap: .5rem;
+  margin-inline-end: 8rem;
+
+  input { flex: 1; min-width: 0; }
+}
+
+.novel-filter-options > summary {
+  position: absolute;
+  inset-block-start: .85rem;
+  inset-inline-end: .85rem;
+  min-height: 2rem;
+  list-style: none;
+  cursor: pointer;
+
+  &::-webkit-details-marker { display: none; }
+}
+
+.novel-filter-options[open] > summary {
+  outline: 1px solid var(--color-link);
+}
+
+.novel-filter-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+  padding-block-start: 1rem;
+  margin-block-start: .85rem;
+  border-top: 1px solid var(--color-table-border);
+
+  label { display: block; margin-bottom: .25rem; }
+  select { max-width: 100%; }
+}
+
+.novel-filter-actions { grid-column: 1 / -1; justify-self: end; }
+
+.writer-hero, .writer-panel, .writer-book-settings {
+  padding: clamp(1rem, 3vw, 1.75rem);
+  background: var(--color-section);
+  border: 1px solid var(--color-table-border);
+  border-radius: var(--ui-radius);
+}
+
+.writer-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-block: 1rem;
+  border-inline-start: .25rem solid var(--color-link);
+
+  h1, p, form { margin: 0; }
+  p { color: var(--color-text-muted); margin-block-start: .35rem; }
+}
+
+.writer-workspace {
+  display: grid;
+  grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.writer-workspace-nav {
+  display: grid;
+  gap: .25rem;
+  padding: .4rem;
+  background: var(--color-section);
+  border-radius: var(--ui-radius);
+
+  a { display: block; padding: .6rem .8rem; border-radius: var(--ui-radius-sm); }
+  [aria-current="page"] { color: var(--color-text); background: var(--color-foreground); font-weight: 700; }
+}
+
+.writer-metrics, .writer-zone-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .75rem;
+
+  > * {
+    display: grid;
+    gap: .3rem;
+    padding: 1rem;
+    border: 1px solid var(--color-table-border);
+    border-radius: var(--ui-radius);
+    background: var(--color-foreground);
+  }
+
+  span { color: var(--color-text-muted); }
+}
+
+.writer-metrics strong { font-size: 1.65rem; }
+.writer-zone-links { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.writer-zone-links a:hover { border-color: var(--color-link); }
+.writer-zone-links svg { width: 1.25rem; height: 1.25rem; }
+.writer-panel h2 { margin: 0 0 .7rem; }
+.writer-section-heading, .writer-query {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .6rem;
+  margin-block: 1rem .5rem;
+}
+.writer-section-heading { justify-content: space-between; }
+.writer-section-heading h2 { margin: 0; }
+.writer-query input[type="search"] { min-width: 0; flex: 1 1 12rem; }
+.writer-list { margin-block: .5rem; }
+.writer-row, .writer-comment {
+  padding-block: .85rem;
+  border-bottom: 1px solid var(--color-table-border);
+}
+.writer-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: .6rem 1rem;
+
+  p { margin: .25rem 0 0; }
+  time { color: var(--color-text-muted); }
+}
+.writer-data-row { grid-template-columns: minmax(0, 1fr) repeat(4, auto); }
+.writer-status { font-weight: 600; }
+.writer-comment p { margin: .25rem 0 0; }
+.writer-book-settings {
+  summary { cursor: pointer; font-weight: 700; }
+  > div, > fieldset { margin-block-start: .75rem; }
+}
+
+@media (max-width: 48rem) {
+  .writer-workspace { grid-template-columns: minmax(0, 1fr); }
+  .writer-workspace-nav { grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); }
+  .writer-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .writer-row .novel-nav { grid-column: 1 / -1; }
+}
+
+.novel-rating-filter {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: min(100%, 12rem);
+
+  legend { margin-bottom: .25rem; }
+
+  .rating-toggle {
+    position: relative;
+    border-radius: .25rem;
+
+    input[type="radio"] {
+      display: block;
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+    }
+
+    label { display: flex; margin: 0; align-items: center; }
+    input:not(:checked) + label { opacity: .78; }
+    input:checked + label { box-shadow: inset 0 0 0 2px currentColor; font-weight: 700; }
+    input:focus-visible + label { outline: 2px solid var(--color-link); outline-offset: 2px; z-index: 1; }
+  }
+}
+.novel-content-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  border-radius: var(--ui-radius-sm);
+  padding: .12rem .42rem;
+  color: #fff;
+  font-size: .82rem;
+  line-height: 1.35;
+
+  svg { width: .9rem; height: .9rem; }
+  &--s { background: #206232; }
+  &--q { background: #766022; }
+  &--e { background: #862f37; }
+}
+.novel-studio-workspace:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(10rem, .32fr) minmax(0, 1fr);
+  gap: 1rem;
+}
+.novel-studio-workspace aside {
+  border: 1px solid var(--color-table-border);
+  border-radius: var(--ui-radius);
+  padding: .75rem;
+  align-self: start;
+
+  ol { max-height: 25rem; overflow: auto; padding-inline-start: 1.4rem; margin-block: .5rem; }
+  li > button {
+    width: 100%;
+    text-align: start;
+    overflow-wrap: anywhere;
+    color: var(--color-text);
+    background: transparent;
+    border: 0;
+    padding: .5rem;
+    cursor: pointer;
+  }
+  li > button[aria-current] { background: var(--color-section); color: var(--color-link); }
+}
+.novel-studio-document { min-width: 0; }
+.novel-studio-actions, .novel-studio-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  margin-block: .5rem;
+}
+.novel-studio-toolbar [aria-pressed="true"],
+#novel-feedback [aria-pressed="true"] { border-color: var(--color-link); color: var(--color-link); }
+.novel-rich-editor {
+  background: var(--color-foreground);
+  border: 1px solid var(--color-table-border);
+  border-radius: var(--ui-radius);
+
+  .tiptap {
+    min-height: 18rem;
+    padding: clamp(.75rem, 3vw, 1.7rem);
+    line-height: 1.85;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .tiptap:focus-visible { outline: 2px solid var(--color-link); outline-offset: -2px; }
+}
+.novel-comments {
+  display: grid;
+  gap: .75rem;
+
+  textarea { display: block; width: 100%; box-sizing: border-box; margin-block: .35rem; }
+  article > header { display: flex; align-items: baseline; gap: .5rem; flex-wrap: wrap; }
+}
+@media (max-width: 40rem) {
+  .novel-studio-workspace:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .novel-studio-workspace aside ol { max-height: 10rem; }
+  .novel-studio input, .novel-studio textarea { font-size: 1rem; }
+}

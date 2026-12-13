@@ -1,0 +1,12 @@
+/* 输入框文字颜色修复：部分配色方案下文字取到浅色，浅底上不可读 */
+input[type="text"],
+input[type="password"],
+input[type="email"],
+input[type="url"],
+input[type="search"],
+input[type="number"],
+input[type="tel"],
+textarea,
+select {
+  color: #000;
+}

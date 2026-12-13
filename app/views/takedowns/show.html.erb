@@ -139,7 +139,7 @@
         <div class='box-section'>
           <p>The following posts are up for dispute:</p>
           <% @takedown.actual_kept_posts.each do |post| %>
-            <%= link_to("post ##{post.id}", post_path(post)) %><br>
+            <%= link_to("post ##{post.id}", catalog_post_path(post)) %><br>
           <% end %>
         </div>
 
@@ -149,7 +149,7 @@
             <br>
             <p>The following posts are up for dispute:</p>
             <% @takedown.actual_kept_posts.each do |post| %>
-              <%= link_to("post ##{post.id}", post_path(post)) %><br>
+              <%= link_to("post ##{post.id}", catalog_post_path(post)) %><br>
             <% end %>
         </div>
 
@@ -157,7 +157,7 @@
         <div class="box-section background-red">
           <p>The request has been denied. The following posts were not removed:</p>
           <% @takedown.actual_kept_posts.each do |post| %>
-            <%= link_to("post ##{post.id}", post_path(post)) %><br>
+            <%= link_to("post ##{post.id}", catalog_post_path(post)) %><br>
           <% end %>
         </div>
 
@@ -165,14 +165,14 @@
         <div class="box-section background-green">
           <p>The request has been partially approved. The following posts were removed:</p>
           <% @takedown.actual_deleted_posts.each do |post| %>
-            <%= link_to("post ##{post.id}", post_path(post), class: "takedown_post_deleted") %><br>
+            <%= link_to("post ##{post.id}", catalog_post_path(post), class: "takedown_post_deleted") %><br>
           <% end %>
         </div>
 
         <div class="box-section background-red">
           <p>The following posts were kept:</p>
           <% @takedown.actual_kept_posts.each do |post| %>
-            <%= link_to("post ##{post.id}", post_path(post), class: "takedown_post_kept") %><br>
+            <%= link_to("post ##{post.id}", catalog_post_path(post), class: "takedown_post_kept") %><br>
           <% end %>
         </div>
 
@@ -180,7 +180,7 @@
         <div class="box-section background-green">
           <p>The request has been approved. The following posts were removed:</p>
           <% @takedown.actual_deleted_posts.each do |post| %>
-            <%= link_to("post ##{post.id}", post_path(post)) %><br>
+            <%= link_to("post ##{post.id}", catalog_post_path(post)) %><br>
           <% end %>
         </div>
       <% end %>

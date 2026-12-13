@@ -23,6 +23,7 @@ Bundler.require(*Rails.groups)
 require_relative "danbooru_default_config"
 require_relative "danbooru_local_config"
 require_relative "../lib/middleware/parameter_sanitizer"
+require_relative "../lib/middleware/private_media"
 require_relative "../lib/middleware/site_resolver"
 require_relative "../lib/migration_helpers"
 
@@ -48,6 +49,7 @@ module Danbooru
     config.active_job.queue_adapter = :sidekiq
 
     config.middleware.insert_before 0, Middleware::ParameterSanitizer
+    config.middleware.insert_before 0, Middleware::PrivateMedia
 
     if Rails.env.production? && Danbooru.config.ssl_options.present?
       config.ssl_options = Danbooru.config.ssl_options
@@ -66,6 +68,8 @@ module Danbooru
     end
 
     config.i18n.enforce_available_locales = false
+    config.i18n.default_locale = :"zh-CN"
+    config.i18n.fallbacks = [:en]
     config.active_model.i18n_customize_full_message = true
 
     # Configuration for the application, engines, and railties goes here.

@@ -1,0 +1,30 @@
+<% upstream = post.visible? ? (post.upstream_mirror_post&.upstream_comments || []) : [] %>
+<% if upstream.any? %>
+  <% imported_ids = Comment.where(post_id: post.id, upstream_id: upstream.map { |comment| comment["id"] }).pluck(:upstream_id).to_set %>
+  <% upstream = upstream.reject { |comment| imported_ids.include?(comment["id"].to_i) } %>
+<% end %>
+<% if upstream.empty? %>
+  <%= render partial: "comments/partials/show/comment", collection: comments, locals: { post: post } %>
+<% else %>
+  <% entries = comments.to_a.map { |comment| [comment.created_at, comment] } %>
+  <% entries += upstream.map { |comment| [Time.zone.parse(comment["created_at"].to_s) || Time.at(0), comment] } %>
+  <% entries.sort_by(&:first).each do |date, comment| %>
+    <% if comment.is_a?(Comment) %>
+      <%= render "comments/partials/show/comment", comment: comment, post: post %>
+    <% else %>
+      <article class="comment comment-post-grid" id="upstream-comment-<%= comment.fetch("id") %>">
+        <div class="author-info">
+          <div class="name-rank">
+            <h4 class="author-name">
+              <% author = comment["creator_name"].presence || (comment["creator"] if comment["creator"].is_a?(String)) || "上游用户" %>
+              <%= comment["creator_id"] ? link_to(author, "https://e621.net/users/#{comment['creator_id'].to_i}", rel: "noreferrer") : author %>
+            </h4>
+            <small>e621 · <%= comment["score"].to_i %> 分</small>
+          </div>
+          <div class="post-time"><%= time_ago_in_words_tagged(date) %></div>
+        </div>
+        <div class="content"><div class="body dtext-container"><%= format_text(comment["body"].to_s) %></div></div>
+      </article>
+    <% end %>
+  <% end %>
+<% end %>

@@ -17,7 +17,7 @@ class PoolElementsController < ApplicationController
 
     append_pool_to_session(@pool) if @pool.errors.none?
 
-    respond_with(@pool, location: post_path(@post))
+    respond_with(@pool, location: catalog_post_path(@post))
   end
 
   def destroy
@@ -36,7 +36,7 @@ class PoolElementsController < ApplicationController
       flash[:notice] = "Post removed from pool ##{@pool.id}"
     end
 
-    respond_with(@pool, location: post_path(@post))
+    respond_with(@pool, location: catalog_post_path(@post))
   end
 
   def recent

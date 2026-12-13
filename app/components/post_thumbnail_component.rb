@@ -11,6 +11,7 @@ class PostThumbnailComponent < ViewComponent::Base
   def self.with_collection(collection, **kwargs)
     posts = Array.wrap(collection).map { |post| post.respond_to?(:object) ? post.object : post }
     Post.preload_stats!(posts)
+    ActiveRecord::Associations::Preloader.new(records: posts, associations: :upstream_mirror_post).call
     super
   end
 
@@ -114,12 +115,17 @@ class PostThumbnailComponent < ViewComponent::Base
     params["q"] = options[:tags] if options[:tags].present?
     params["pool_id"] = options[:pool_id] if options[:pool_id]
     params["post_set_id"] = options[:post_set_id] if options[:post_set_id]
+    params["browse_page"] = options[:browse_page] if options[:browse_page]
+    params["browse_limit"] = options[:browse_limit] if options[:browse_limit]
+    params["browse_order"] = options[:browse_order] if options[:browse_order]
+    params["rec_list"] = options[:recommendation_list] if options[:recommendation_list].present?
+    params["from_recommendation"] = options[:recommendation_tokens][post.id] if options[:recommendation_tokens]
     params
   end
 
   def tooltip_text
     @tooltip_text ||= begin
-      tooltip = "Rating: #{@post.rating}\nID: #{@post.id}\nDate: #{@post.created_at}\nStatus: #{@post.status}\nScore: #{@post.score}"
+      tooltip = "Rating: #{@post.rating}\nID: #{@post.catalog_number}\nDate: #{@post.created_at}\nStatus: #{@post.status}\nScore: #{@post.display_score}"
 
       if @user.present? && @user.is_staff?
         tooltip += "\nUploader: #{@post.uploader_name}"
@@ -181,13 +187,13 @@ class PostThumbnailComponent < ViewComponent::Base
   end
 
   def score_icon
-    return :square_slash if post.score.nil? || post.score == 0
-    post.score > 0 ? :arrow_up_dash : :arrow_down_dash
+    return :square_slash if post.display_score.nil? || post.display_score == 0
+    post.display_score > 0 ? :arrow_up_dash : :arrow_down_dash
   end
 
   def score_class
-    return "neutral" if post.score.nil? || post.score == 0
-    post.score > 0 ? "positive" : "negative"
+    return "neutral" if post.display_score.nil? || post.display_score == 0
+    post.display_score > 0 ? "positive" : "negative"
   end
 
   def shortened_value(value)

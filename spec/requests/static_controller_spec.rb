@@ -29,9 +29,14 @@ RSpec.describe StaticController do
   end
 
   describe "GET / (home)" do
-    it "returns 200" do
+    it "shows the mascot and separate recommendation links after login" do
+      sign_in_as create(:user)
       get root_path
       expect(response).to have_http_status(:ok)
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css(".mascot-section")).to be_present
+      expect(page.at_css("a[href='#{recommendations_path}']")).to be_present
+      expect(page.at_css("a[href='#{recommendations_novels_path}']")).to be_present
     end
   end
 

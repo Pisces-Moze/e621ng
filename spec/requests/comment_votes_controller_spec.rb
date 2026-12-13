@@ -18,9 +18,9 @@ RSpec.describe CommentVotesController do
   # ---------------------------------------------------------------------------
 
   describe "POST /comments/:comment_id/votes" do
-    it "returns 403 for anonymous" do
+    it "returns 401 for anonymous" do
       post comment_votes_path(comment_id: comment_rec.id, format: :json), params: { score: 1 }
-      expect(response).to have_http_status(:forbidden)
+      expect(response).to have_http_status(:unauthorized)
     end
 
     context "as a member" do
@@ -55,11 +55,11 @@ RSpec.describe CommentVotesController do
         expect(CommentVote.where(comment: comment_rec, user: voter)).to be_empty
       end
 
-      it "keeps the vote when no_unvote is set and returns our_score 0" do
+      it "keeps the vote when no_unvote is set and returns the actual our_score" do
         create(:comment_vote, comment: comment_rec, user: voter, score: 1)
         post comment_votes_path(comment_id: comment_rec.id, format: :json), params: { score: 1, no_unvote: "1" }
         expect(response).to have_http_status(:ok)
-        expect(response.parsed_body["our_score"]).to eq(0)
+        expect(response.parsed_body["our_score"]).to eq(1)
         expect(CommentVote.where(comment: comment_rec, user: voter)).to be_present
       end
 
@@ -106,9 +106,9 @@ RSpec.describe CommentVotesController do
   # ---------------------------------------------------------------------------
 
   describe "DELETE /comments/:comment_id/votes" do
-    it "returns 403 for anonymous" do
+    it "returns 401 for anonymous" do
       delete comment_votes_path(comment_id: comment_rec.id, format: :json)
-      expect(response).to have_http_status(:forbidden)
+      expect(response).to have_http_status(:unauthorized)
     end
 
     context "as a member" do
@@ -144,9 +144,9 @@ RSpec.describe CommentVotesController do
   # ---------------------------------------------------------------------------
 
   describe "GET /comment_votes" do
-    it "returns 403 for anonymous" do
+    it "returns 401 for anonymous" do
       get "/comment_votes.json"
-      expect(response).to have_http_status(:forbidden)
+      expect(response).to have_http_status(:unauthorized)
     end
 
     it "returns 403 for a member" do
@@ -198,9 +198,9 @@ RSpec.describe CommentVotesController do
   # ---------------------------------------------------------------------------
 
   describe "POST /comment_votes/lock" do
-    it "returns 403 for anonymous" do
+    it "returns 401 for anonymous" do
       post lock_comment_votes_path(format: :json), params: { ids: "" }
-      expect(response).to have_http_status(:forbidden)
+      expect(response).to have_http_status(:unauthorized)
     end
 
     it "returns 403 for a member" do
@@ -226,9 +226,9 @@ RSpec.describe CommentVotesController do
   # ---------------------------------------------------------------------------
 
   describe "POST /comment_votes/delete" do
-    it "returns 403 for anonymous" do
+    it "returns 401 for anonymous" do
       post delete_comment_votes_path(format: :json), params: { ids: "" }
-      expect(response).to have_http_status(:forbidden)
+      expect(response).to have_http_status(:unauthorized)
     end
 
     it "returns 403 for a member" do

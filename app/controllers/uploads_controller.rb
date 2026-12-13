@@ -34,7 +34,7 @@ class UploadsController < ApplicationController
     respond_with(@upload) do |format|
       format.html do
         if @upload.is_completed? && @upload.post_id
-          redirect_to(post_path(@upload.post_id))
+          redirect_to(catalog_post_path(@upload.post_id))
         end
       end
     end
@@ -70,11 +70,11 @@ class UploadsController < ApplicationController
 
     respond_to do |format|
       format.json do
-        return render json: {success: false, reason: 'duplicate', location: post_path(@upload.duplicate_post_id), post_id: @upload.duplicate_post_id}, status: 412 if @upload.is_duplicate?
+        return render json: {success: false, reason: 'duplicate', location: catalog_post_path(@upload.duplicate_post_id), post_id: @upload.duplicate_post_id}, status: 412 if @upload.is_duplicate?
         return render json: {success: false, reason: 'invalid', message: @upload.error_message}, status: 412 if @upload.is_failed?
 
         if @upload.is_completed?
-          render json: {success: true, location: post_path(@upload.post_id), post_id: @upload.post_id, upload_id: @upload.id}
+          render json: {success: true, location: catalog_post_path(@upload.post_id), post_id: @upload.post_id, upload_id: @upload.id}
         else
           render json: {success: true, location: upload_path(@upload.id), upload_id: @upload.id}
         end

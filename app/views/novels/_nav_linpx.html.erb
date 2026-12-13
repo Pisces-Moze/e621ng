@@ -1,0 +1,54 @@
+<% content_for(:html_header) do %>
+  <%= novel_stylesheet_tag %>
+<% end %>
+<%
+  active = local_assigns.fetch(:active, :index)
+  back = local_assigns[:back]
+  bar_title = local_assigns.fetch(:bar_title, "小说")
+  bar_right_path = local_assigns.fetch(:bar_right_path, novel_tags_path)
+  bar_right_icon = local_assigns.fetch(:bar_right_icon, :tags)
+  bar_right_label = local_assigns.fetch(:bar_right_label, "全站标签")
+  nav_items = [
+    { key: :index, label: "书城", path: novels_path, icon: :library },
+    { key: :rank, label: "排行榜", path: novels_path(sort: "reads"), icon: :lectern },
+    { key: :recs, label: "推荐", path: recommendation_entry_path(recommendations_novels_path), icon: :group },
+    { key: :tags, label: "标签", path: novel_tags_path, icon: :tags },
+    { key: :shelf, label: "书架", path: shelf_novels_path, icon: :heart },
+    { key: :writer, label: "作家专区", path: writer_zone_novels_path, icon: :notepad },
+  ]
+%>
+<aside class="nvx-side" aria-label="小说导航">
+  <%= link_to novels_path, class: "nvx-logo" do %>
+    <span class="nvx-logo-mark"><img src="/favicon-96x96.png" alt="" width="32" height="32" decoding="async"></span>
+    <span><strong>小说</strong><small>P621 NOVEL</small></span>
+  <% end %>
+
+  <nav class="nvx-side-nav">
+    <% nav_items.each do |item| %>
+      <%= link_to item[:path], class: "nvx-navlink", aria: { current: ("page" if active == item[:key]) } do %>
+        <%= svg_icon(item[:icon], width: 16, height: 16) %><span><%= item[:label] %></span>
+      <% end %>
+    <% end %>
+    <% if CurrentUser.is_admin? || CurrentUser.is_approver? %>
+      <%= link_to staff_novel_reviews_path, class: "nvx-navlink" do %>
+        <%= svg_icon(:gavel, width: 16, height: 16) %><span>审核</span>
+      <% end %>
+    <% end %>
+  </nav>
+
+  <div class="nvx-side-foot">
+    <%= link_to "/", class: "nvx-navlink" do %>
+      <%= svg_icon(:chevron_left, width: 16, height: 16) %><span>返回全站</span>
+    <% end %>
+  </div>
+</aside>
+
+<div class="nvx-bar" role="navigation" aria-label="小说导航">
+  <% if back.present? %>
+    <%= link_to back, class: "nvx-bar-btn", aria: { label: "返回" } do %><%= svg_icon(:chevron_left, width: 20, height: 20) %><% end %>
+  <% else %>
+    <%= link_to novels_path, class: "nvx-bar-btn", aria: { label: "小说书城" } do %><%= svg_icon(:library, width: 18, height: 18) %><% end %>
+  <% end %>
+  <span class="nvx-bar-title"><%= bar_title %></span>
+  <%= link_to bar_right_path, class: "nvx-bar-btn", aria: { label: bar_right_label } do %><%= svg_icon(bar_right_icon, width: 18, height: 18) %><% end %>
+</div>

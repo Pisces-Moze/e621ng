@@ -156,6 +156,51 @@ Sidekiq.configure_server do |config| # rubocop:disable Metrics/BlockLength
     },
   }
 
+  if ENV["UPSTREAM_MIRROR_USER_AGENT"].present?
+    schedule["UpstreamMirrorDashboardSnapshotJob"] = {
+      "cron" => "7,22,37,52 * * * *",
+      "class" => "UpstreamMirrorDashboardSnapshotJob",
+      "queue" => "low_prio",
+      "description" => "Refresh the upstream mirror dashboard statistics",
+    }
+    schedule["UpstreamMirrorRemovalReasonsJob"] = {
+      "cron" => "* * * * *",
+      "class" => "UpstreamMirrorRemovalReasonsJob",
+      "queue" => "low_prio",
+      "description" => "Mirror publicly available post deletion reasons",
+    }
+    schedule["UpstreamMirrorPostStatusJob"] = {
+      "cron" => "* * * * *",
+      "class" => "UpstreamMirrorPostStatusJob",
+      "queue" => "low_prio",
+      "description" => "Recheck unavailable upstream post identities",
+    }
+    schedule["UpstreamMirrorMediaScanJob"] = {
+      "cron" => "* * * * *",
+      "class" => "UpstreamMirrorMediaScanJob",
+      "queue" => "low_prio",
+      "description" => "Check upstream media without downloading it",
+    }
+    schedule["UpstreamMirrorCommunityScheduleJob"] = {
+      "cron" => "* * * * *",
+      "class" => "UpstreamMirrorCommunityScheduleJob",
+      "queue" => "low_prio",
+      "description" => "Sync public upstream comments, forum and blips",
+    }
+    schedule["UpstreamMirrorCatalogJob"] = {
+      "cron" => "* * * * *",
+      "class" => "UpstreamMirrorCatalogJob",
+      "queue" => "low_prio",
+      "description" => "Merge mirrored works and tags into the native catalog",
+    }
+    schedule["UpstreamMirrorSyncJob"] = {
+      "cron" => "* * * * *",
+      "class" => "UpstreamMirrorSyncJob",
+      "queue" => "low_prio",
+      "description" => "Refresh the upstream index and warm media when the mirror is idle",
+    }
+  end
+
   Sidekiq::Cron::Job.load_from_hash! schedule, source: "schedule"
 end
 

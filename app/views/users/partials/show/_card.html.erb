@@ -6,16 +6,16 @@
     <div class="user-card-info">
       <div class="user-card-name">
         <%= link_to_user(@user) %>
-        <%= copy_button(@user.name, label: "username") %>
+        <%= copy_button(@user.name, label: "用户名") %>
       </div>
       <div class="user-card-joined">
-        Joined <%= compact_date @user.created_at %>
+        加入于 <%= compact_date @user.created_at %>
       </div>
       <div class="user-card-rank">
         <%= user_level_badge(@user) %>
         <%= user_custom_title_badge(@user) %>
         <% unless @user.is_verified? %>
-          <span class="level-badge level-unactivated">UNACTIVATED</span>
+          <span class="level-badge level-unactivated">未激活</span>
         <% end %>
         <%= user_bd_staff_badge(@user) if CurrentUser.user.is_bd_staff? %>
       </div>

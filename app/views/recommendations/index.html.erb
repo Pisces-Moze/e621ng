@@ -1,0 +1,96 @@
+<% content_for(:page_title) { "推荐图片与视频" } %>
+<div id="c-posts"><div id="a-index"><div class="post-index">
+  <%= render "posts/partials/common/workspace_search", title: "推荐图片与视频", tags: @tags, destination: recommendations_path %>
+
+  <aside class="sidebar post-workspace-filters" data-modern-collapsible data-modern-mobile-collapsed aria-label="作品筛选">
+    <button type="button" class="sidebar-collapse-toggle st-button" aria-expanded="true" aria-controls="post-index-sidebar-body">
+      <%= svg_icon(:sliders) %>
+      <span>筛选与浏览</span>
+      <%= svg_icon(:chevron_down, class: "modern-accordion-chevron") %>
+    </button>
+    <div id="post-index-sidebar-body">
+      <%= link_to "浏览全部作品", posts_path, class: "st-button" %>
+      <%= link_to "推荐小说", recommendations_novels_path, class: "st-button" %>
+      <%= link_to "清除筛选", recommendations_path, class: "st-button" if @tags.present? %>
+      <%= render "application/blacklist" %>
+
+      <% if @related_tags.any? %>
+        <section id="tag-box">
+          <%= render "posts/partials/common/sidebar/tag_list", post: nil, tags: @related_tags, query: @tags,
+                     category_name: nil, search_path: recommendations_path %>
+        </section>
+      <% end %>
+
+      <details>
+        <summary>我的推荐偏好</summary>
+        <% authors = @preference_authors %>
+        <% tags = @preference_tags %>
+        <% if authors.any? %>
+          <p><strong>常看的作者</strong> · <%= safe_join(authors.map { |name| link_to(name.tr("_", " "), recommendations_path(tags: name)) }, " · ") %></p>
+        <% end %>
+        <% if tags.any? %>
+          <p><strong>偏好的标签</strong> · <%= safe_join(tags.map { |name| link_to(name.tr("_", " "), recommendations_path(tags: name)) }, " · ") %></p>
+        <% end %>
+        <% if authors.empty? && tags.empty? %>
+          <p>搜索、浏览、点赞或收藏后，推荐会逐渐调整。</p>
+        <% end %>
+      </details>
+    </div>
+  </aside>
+
+  <section class="content post-workspace-gallery" aria-label="推荐作品">
+    <div class="post-index-gallery" id="posts">
+      <section class="posts-container">
+        <% if @posts.empty? %>
+          <p class="no-results">暂无符合条件的推荐作品。</p>
+        <% else %>
+          <%= render PostThumbnailComponent.with_collection(@posts, recommendation_tokens: @recommendation_tokens, recommendation_list: @recommendation_list_token) %>
+        <% end %>
+      </section>
+      <%= render PaginatorComponent.new(records: @posts) unless @posts.empty? %>
+
+      <%# 悬浮刷新按钮：重新计算推荐（普通刷新只会复用当前冻结列表） %>
+      <%= link_to recommendations_path(refresh: 1, tags: @tags.presence),
+                  class: "rec-refresh-fab",
+                  title: "重新计算推荐",
+                  aria: { label: "重新计算推荐" } do %>
+        <%= svg_icon(:refresh, width: 22, height: 22) %>
+      <% end %>
+
+      <style>
+        .rec-refresh-fab {
+          position: fixed;
+          inset-inline-end: 1.25rem;
+          inset-block-end: 1.25rem;
+          z-index: 60;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 3rem;
+          height: 3rem;
+          border-radius: 50%;
+          color: var(--color-text);
+          background: var(--color-section);
+          border: 1px solid color-mix(in srgb, var(--color-text) 18%, transparent);
+          box-shadow: 0 6px 18px rgb(0 0 0 / 35%);
+          text-decoration: none;
+          transition: color .15s ease, border-color .15s ease, transform .25s ease;
+        }
+        .rec-refresh-fab:hover,
+        .rec-refresh-fab:focus-visible {
+          color: var(--color-link-active);
+          border-color: var(--color-link-active);
+          transform: rotate(90deg);
+        }
+        @media (max-width: 640px) {
+          .rec-refresh-fab {
+            inset-inline-end: .75rem;
+            inset-block-end: .75rem;
+            width: 2.75rem;
+            height: 2.75rem;
+          }
+        }
+      </style>
+    </div>
+  </section>
+</div></div></div>

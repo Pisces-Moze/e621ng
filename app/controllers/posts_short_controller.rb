@@ -11,9 +11,9 @@ class PostsShortController < ApplicationController
     @post = Post.find(post_id)
 
     respond_to do |format|
-      format.html { redirect_to post_path(@post) }
+      format.html { redirect_to catalog_post_path(@post) }
       format.json do
-        redirect_to post_path(@post, format: :json)
+        redirect_to post_path(@post.catalog_key, format: :json)
       end
     end
   end

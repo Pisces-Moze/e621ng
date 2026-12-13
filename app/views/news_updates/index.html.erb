@@ -1,15 +1,16 @@
 <div id="c-news-updates">
   <div id="a-index">
-    <h1>News Updates</h1>
+    <h1>站务公告</h1>
+    <% if CurrentUser.is_admin? %><p><%= link_to "发布公告", new_news_update_path, class: "st-button" %></p><% end %>
 
     <table class="striped">
       <thead>
         <tr>
-          <th>Creator</th>
-          <th>Date</th>
-          <th>Message</th>
+          <th>发布人</th>
+          <th>更新时间</th>
+          <th>正文</th>
           <% if CurrentUser.is_admin? %>
-            <th></th>
+            <th>操作</th>
           <% end %>
         </tr>
       </thead>
@@ -20,7 +21,7 @@
             <td><%= compact_time news_update.updated_at %></td>
             <td><div class="dtext-container"><%= format_text(news_update.message, allow_color: true) %></div></td>
             <% if CurrentUser.is_admin? %>
-              <td><%= link_to "Edit", edit_news_update_path(news_update) %> | <%= link_to "Delete", news_update_path(news_update), :method => :delete %></td>
+              <td><%= link_to "编辑", edit_news_update_path(news_update) %> | <%= link_to "删除", news_update_path(news_update), method: :delete %></td>
             <% end %>
           </tr>
         <% end %>
@@ -34,5 +35,5 @@
 <%= render "secondary_links" %>
 
 <% content_for(:page_title) do %>
-  News Updates
+  站务公告
 <% end %>

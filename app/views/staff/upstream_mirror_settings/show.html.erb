@@ -1,0 +1,323 @@
+<% content_for(:page_title) { "上游同步管理" } %>
+<% content_for(:adm_subtitle) { "e621 上游账号、同步速率、缓存盘与空闲缓存策略。所有请求仍共用上游限速。" } %>
+<% content_for(:adm_actions) do %>
+  <%= button_to "立即同步", sync_staff_upstream_mirror_settings_path, class: "adm-btn adm-btn-primary" if UpstreamMirror::Client.enabled? %>
+  <%= link_to "作品目录", posts_path, class: "adm-btn" if UpstreamMirror::Client.enabled? %>
+  <%= link_to "以连接的账号浏览", upstream_mirror_path(restricted: "1"), class: "adm-btn" if @settings.encrypted_credentials %>
+<% end %>
+
+<% unless UpstreamMirror::Client.enabled? %>
+  <div class="adm-flash is-alert" role="status">请在服务器配置 UPSTREAM_MIRROR_USER_AGENT 后启用同步。</div>
+<% end %>
+
+<div class="adm-stats">
+  <div class="adm-stat">
+    <div class="adm-stat-label">已索引作品</div>
+    <div class="adm-stat-value"><%= @snapshot ? number_with_delimiter(@snapshot.fetch(:indexed)) : "待统计" %></div>
+  </div>
+  <div class="adm-stat">
+    <div class="adm-stat-label">已缓存原件</div>
+    <div class="adm-stat-value"><%= @snapshot ? number_with_delimiter(@snapshot.fetch(:saved)) : "待统计" %></div>
+  </div>
+  <div class="adm-stat">
+    <div class="adm-stat-label">上游已删除存档</div>
+    <div class="adm-stat-value"><%= @snapshot ? number_with_delimiter(@snapshot.fetch(:archived)) : "待统计" %></div>
+    <div class="adm-stat-sub">上游删除或不可用，但本地仍保留</div>
+  </div>
+  <div class="adm-stat">
+    <div class="adm-stat-label">已同步标签</div>
+    <div class="adm-stat-value"><%= @snapshot ? number_with_delimiter(@snapshot.fetch(:tag_count)) : "待统计" %></div>
+  </div>
+</div>
+<p class="adm-hint">
+  <% if @snapshot %>
+    统计更新于 <%= l(@snapshot.fetch(:recorded_at).in_time_zone(UpstreamMirrorSetting::CACHE_TIME_ZONE), format: :long) %>
+  <% else %>
+    <% if UpstreamMirror::Client.enabled? %>后台正在准备统计数据。<% else %>暂无统计数据。<% end %>
+  <% end %>
+</p>
+
+<section class="adm-card">
+  <header class="adm-card-head">
+    <h2>同步状态</h2>
+    <span class="adm-card-meta">
+      <% if @settings.username.present? %>
+        <span class="adm-badge is-ok">已连接 <%= @settings.username %></span>
+      <% else %>
+        <span class="adm-badge is-warn">尚未连接上游账号</span>
+      <% end %>
+    </span>
+  </header>
+  <div class="adm-card-body">
+    <dl class="adm-kv">
+      <dt>历史作品索引</dt>
+      <dd><%= @settings.post_backfill_complete? ? "已扫描" : (@settings.post_cursor ? "已扫描到 ##{@settings.post_cursor}" : "待启动") %></dd>
+
+      <% if @settings.tag_cursor %>
+        <dt>标签同步进度</dt>
+        <dd>已扫描到 #<%= @settings.tag_cursor %></dd>
+      <% end %>
+
+      <% if @settings.post_change_cursor %>
+        <dt>作品变更进度</dt>
+        <dd>#<%= @settings.post_change_cursor %></dd>
+      <% end %>
+
+      <dt>最近成功同步</dt>
+      <dd><%= @settings.last_synced_at || "尚未同步" %></dd>
+
+      <% @pauses.each do |channel, seconds| %>
+        <% next unless seconds.positive? %>
+        <dt><%= channel.to_s == "api" ? "接口" : "媒体" %> 冷却</dt>
+        <dd>剩余 <%= seconds %> 秒</dd>
+      <% end %>
+
+      <% if @settings.last_error %>
+        <dt>最近同步错误</dt>
+        <dd><span class="adm-badge is-danger">错误</span> <%= @settings.last_error %></dd>
+      <% end %>
+    </dl>
+  </div>
+</section>
+
+<section class="adm-card">
+  <header class="adm-card-head">
+    <h2>正在运行的同步作业</h2>
+    <%= link_to "刷新作业状态", staff_upstream_mirror_settings_path(anchor: "sync-jobs"), class: "adm-btn" %>
+  </header>
+  <div id="sync-jobs" class="adm-card-body">
+    <% if @active_sync_jobs.nil? %>
+      <p role="status">暂时无法读取后台作业状态。</p>
+    <% elsif @active_sync_jobs.empty? %>
+      <p role="status">当前没有正在执行的同步作业。</p>
+    <% else %>
+      <div class="adm-table-wrap">
+        <table class="striped">
+          <thead>
+            <tr><th>作业</th><th>开始时间（北京时间）</th><th>运行时长</th></tr>
+          </thead>
+          <tbody>
+            <% @active_sync_jobs.each do |job| %>
+              <tr>
+                <td><%= job.fetch(:name) %></td>
+                <td><%= l(job.fetch(:started_at), format: :long) %></td>
+                <td><%= time_ago_in_words(job.fetch(:started_at)) %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% end %>
+  </div>
+</section>
+
+<section class="adm-card">
+  <header class="adm-card-head">
+    <h2>同步速率</h2>
+    <span class="adm-card-meta">每批填 0 会暂停该项；复扫填 0 时只同步新增和近期变化</span>
+  </header>
+  <div class="adm-card-body">
+    <p class="adm-hint" style="margin-top: 0">已加入本站表示已经写入本站对应页面使用的目录。作品原件的缓存数量见页面顶部。</p>
+
+    <%= form_with url: sync_controls_staff_upstream_mirror_settings_path, method: :patch, scope: :sync_controls do |f| %>
+      <div class="adm-table-wrap">
+        <table class="striped">
+          <thead>
+            <tr>
+              <th>内容</th>
+              <th>每批条数</th>
+              <th>间隔（分钟）</th>
+              <th>复扫（天）</th>
+              <th>已抓取</th>
+              <th>已加入本站</th>
+              <th>最近状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% UpstreamMirrorSetting::SYNC_STREAMS.each do |kind, (label, max)| %>
+              <% state = @settings.sync_progress.fetch(kind, {}) %>
+              <% media_task = kind.in?(%w[media_scan media_retry post_status_recheck]) %>
+              <tr>
+                <td><%= f.label kind, label %></td>
+                <td><%= f.number_field kind, value: @settings.sync_limit(kind), min: 0, max: max, required: true %></td>
+                <td><%= f.number_field "#{kind}_interval", value: @settings.sync_interval(kind), min: 1, max: 1440, required: true, aria: { label: "#{label}同步间隔（分钟）" } %></td>
+                <td><%= f.number_field "#{kind}_rescan", value: @settings.sync_rescan_days(kind), min: 0, max: 365, required: true, aria: { label: "#{label}历史复扫周期（天）" } %></td>
+                <td>
+                  <% if media_task %>
+                    不适用
+                  <% elsif @snapshot %>
+                    <%= number_with_delimiter(@snapshot.fetch(:counts).fetch(kind, 0)) %>
+                  <% else %>
+                    待统计
+                  <% end %>
+                </td>
+                <td>
+                  <% if media_task %>
+                    不适用
+                  <% elsif UpstreamMirror::ReferenceCatalog::ARCHIVES.include?(kind) %>
+                    仅存同步记录
+                  <% elsif @snapshot %>
+                    <%= number_with_delimiter(@snapshot.fetch(:imported).fetch(kind, 0)) %>
+                  <% else %>
+                    待统计
+                  <% end %>
+                </td>
+                <td>
+                  <% if @settings.sync_limit(kind).zero? %>
+                    <span class="adm-badge is-warn">已暂停</span>
+                  <% elsif state["error"].present? %>
+                    <span class="adm-badge is-danger">待重试</span> <%= state["error"] %>
+                  <% elsif (timestamp = state["last_sync"].presence || state["last_attempt"].presence) %>
+                    <%= l(Time.iso8601(timestamp).in_time_zone(UpstreamMirrorSetting::CACHE_TIME_ZONE), format: :long) %>
+                  <% else %>
+                    尚未运行
+                  <% end %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <div class="adm-form-actions"><%= f.submit "保存同步速率" %></div>
+    <% end %>
+  </div>
+</section>
+
+<section class="adm-card">
+  <header class="adm-card-head">
+    <h2>缓存盘与容量</h2>
+    <span class="adm-card-meta">数字越小越先写入</span>
+  </header>
+  <div class="adm-card-body">
+    <div class="adm-table-wrap">
+      <table class="striped">
+        <thead>
+          <tr>
+            <th>容器路径</th>
+            <th>优先级</th>
+            <th>剩余</th>
+            <th>总容量</th>
+            <th>保留</th>
+            <th>状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @storage.mounts.each do |mount| %>
+            <% path = mount.fetch("path") %>
+            <% space = @storage.space(path) %>
+            <tr>
+              <td><code><%= path %></code></td>
+              <td><%= mount.fetch("priority") %></td>
+              <td><%= space ? number_to_human_size(space.fetch(:available)) : "—" %></td>
+              <td><%= space ? number_to_human_size(space.fetch(:total)) : "—" %></td>
+              <td><%= mount.fetch("reserve_gib") %> GiB</td>
+              <td><%= space ? (mount["enabled"] ? "写入" : "只读") : "未挂载或不可用" %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+
+    <%= form_with url: cache_storage_staff_upstream_mirror_settings_path, method: :patch do %>
+      <div class="adm-field" style="margin-top: 1rem">
+        <%= label_tag :cache_mounts, "一行一个缓存盘，格式为「优先级 | 保留 GiB | 写入或只读 | 容器路径」" %>
+        <% lines = @storage.mounts.map { |mount| [mount["priority"], mount["reserve_gib"], mount["enabled"] ? "写入" : "只读", mount["path"]].join(" | ") } %>
+        <%= text_area_tag :cache_mounts, lines.join("\n"), rows: 5, cols: 75, spellcheck: false %>
+      </div>
+      <p class="adm-hint">数字越小越先写入。空间不够会尝试下一块盘。只读和移除的目录仍可提供原有缓存。新盘须先挂载到容器，例如 <code><%= UpstreamMirror::Storage.mount_base %>/disk1</code>。</p>
+      <div class="adm-form-actions"><%= submit_tag "保存缓存盘配置" %></div>
+    <% end %>
+  </div>
+</section>
+
+<section class="adm-card">
+  <header class="adm-card-head">
+    <h2>空闲缓存策略</h2>
+    <span class="adm-card-meta">无人浏览时按时间窗预取</span>
+  </header>
+  <div class="adm-card-body">
+    <%= form_with model: @settings, scope: :cache_policy, url: cache_policy_staff_upstream_mirror_settings_path, method: :patch do |f| %>
+      <div class="adm-fields">
+        <div class="adm-field"><%= f.label :idle_after_minutes, "无人浏览多少分钟后开始" %>
+          <%= f.number_field :idle_after_minutes, min: 1, max: 1440, required: true %></div>
+        <div class="adm-field"><%= f.label :idle_interval_minutes, "两轮至少间隔多少分钟" %>
+          <%= f.number_field :idle_interval_minutes, min: 1, max: 1440, required: true %></div>
+        <div class="adm-field"><%= f.label :idle_batch, "每轮最多下载几件（0 为关闭）" %>
+          <%= f.number_field :idle_batch, value: @settings.idle_batch_size, min: 0, max: 10, required: true %></div>
+        <div class="adm-field"><%= f.label :idle_concurrency, "并发下载数上限" %>
+          <%= f.number_field :idle_concurrency, min: 1, max: 4, required: true %></div>
+        <div class="adm-field"><%= f.label :idle_window_start, "每天开始时间（北京时间）" %>
+          <%= f.time_field :idle_window_start, value: @settings.idle_window_start %></div>
+        <div class="adm-field"><%= f.label :idle_window_end, "每天结束时间（北京时间）" %>
+          <%= f.time_field :idle_window_end, value: @settings.idle_window_end %></div>
+      </div>
+      <p class="adm-hint">开始和结束时间都留空时全天可运行，结束早于开始表示跨午夜。上游冷却时下载会暂停。</p>
+      <div class="adm-form-actions"><%= f.submit "保存空闲缓存策略" %></div>
+    <% end %>
+
+    <% if @settings.last_idle_cache_at %>
+      <p class="adm-hint">上一次安排空闲下载 <%= l(@settings.last_idle_cache_at.in_time_zone(UpstreamMirrorSetting::CACHE_TIME_ZONE), format: :long) %></p>
+    <% end %>
+  </div>
+</section>
+
+<section class="adm-card">
+  <header class="adm-card-head">
+    <h2>e621 上游账号</h2>
+    <span class="adm-card-meta">
+      <%= @settings.username.present? ? "已连接 #{@settings.username}" : "尚未连接" %>
+    </span>
+  </header>
+  <div class="adm-card-body">
+    <p class="adm-hint" style="margin-top: 0">
+      <%= link_to "在 e621 获取 API Key", "https://e621.net/api_keys", rel: "noreferrer" %>
+    </p>
+
+    <%= form_with url: staff_upstream_mirror_settings_path, method: :patch do %>
+      <div class="adm-fields">
+        <div class="adm-field">
+          <%= label_tag :upstream_username, "上游用户名" %>
+          <%= text_field_tag :upstream_username, @settings.username, required: true, autocomplete: "off" %>
+        </div>
+        <div class="adm-field">
+          <%= label_tag :upstream_api_key, "上游 API Key" %>
+          <%= password_field_tag :upstream_api_key, nil, required: true, autocomplete: "new-password" %>
+        </div>
+      </div>
+      <div class="adm-form-actions">
+        <%= submit_tag "验证并连接" %>
+      </div>
+    <% end %>
+
+    <%# 断开账号是独立表单，不能嵌在上面的 form_with 里 %>
+    <% if @settings.username %>
+      <div class="adm-form-actions" style="margin-top: .75rem">
+        <%= button_to "断开账号", staff_upstream_mirror_settings_path, method: :patch, params: { disconnect: "1" }, class: "adm-btn adm-btn-danger" %>
+      </div>
+    <% end %>
+  </div>
+</section>
+
+<% if @recent_errors.any? %>
+  <section class="adm-card">
+    <header class="adm-card-head">
+      <h2>最近的媒体错误</h2>
+      <span class="adm-card-meta">最多显示 10 条</span>
+    </header>
+    <div class="adm-card-body">
+      <ul class="adm-list">
+        <% @recent_errors.each do |post| %>
+          <% url = post[:native_post_id] ? catalog_post_path(post[:native_post_id]) : "https://e621.net/posts/#{post[:upstream_id]}" %>
+          <li>
+            <%= link_to "##{post[:number]}", url %>
+            <% post.fetch(:errors).each do |label, (reason, retry_at)| %>
+              <% if reason %>
+                <div><strong><%= label %></strong> · <%= reason %><%= " · 下次检查 #{l(retry_at, format: :short)}" if retry_at %></div>
+              <% end %>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    </div>
+  </section>
+<% end %>

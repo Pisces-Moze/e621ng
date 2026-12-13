@@ -10,7 +10,7 @@
   <%= subnav_link_to "Help", help_page_path(id: "tags") %>
   <% if @tag %>
     <li class="divider"></li>
-    <%= subnav_link_to "Posts (#{@tag.post_count})", posts_path(tags: @tag.name) %>
+    <%= subnav_link_to "Posts (#{@tag.display_post_count})", posts_path(tags: @tag.name) %>
     <%= subnav_link_to "Wiki Page", show_or_new_wiki_pages_path(title: @tag.name) %>
     <%= subnav_link_to "Edit", edit_tag_path(@tag) %>
     <%= subnav_link_to "Category History", tag_type_versions_path(search: { tag: @tag.name }), data: { hotkey: "history" } %>

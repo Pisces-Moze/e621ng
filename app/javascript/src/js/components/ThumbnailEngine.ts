@@ -59,7 +59,7 @@ export default class ThumbnailEngine {
     // Core
     const link = document.createElement("a");
     link.className = "thm-link";
-    link.href = `/posts/${post.id}`;
+    link.href = `/posts/internal-${post.id}`;
     link.setAttribute("data-target", String(post.id)); // Used by Analytics
     link.setAttribute("data-file-ext", post.file_ext); // Used by the badge pseudoelement
     article.appendChild(link);

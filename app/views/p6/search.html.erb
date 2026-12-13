@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>搜索 · p6+</title>
+  <%= csrf_meta_tags %>
+  <%= stylesheet_link_tag "/p6.css" %>
+</head>
+<body class="p6-search-page">
+  <form class="p6-search-form" action="<%= p6_search_path %>" method="get" role="search">
+    <%= link_to p6_path, class: "p6-back", aria: { label: "返回" } do %>
+      <img class="p6-back-img" src="/p6/icons/back.png" alt="">
+    <% end %>
+    <input type="search" name="q" value="<%= @query %>" placeholder="搜索作品 / 标签" autofocus aria-label="搜索">
+    <button type="submit">搜索</button>
+  </form>
+
+  <% if @query.present? %>
+    <main class="p6-grid">
+      <% if @posts.empty? %>
+        <p class="p6-empty">没有找到相关作品。</p>
+      <% else %>
+        <% @posts.each do |post| %>
+          <a class="p6-thumb" href="<%= p6_video_path(post.id) %>">
+            <%= image_tag post.preview_file_url, loading: "lazy", alt: "" %>
+          </a>
+        <% end %>
+      <% end %>
+    </main>
+    <% if @posts.respond_to?(:total_pages) && @posts.total_pages > 1 && @posts.current_page < @posts.total_pages %>
+      <nav class="p6-pager"><%= link_to "下一页", p6_search_path(q: @query, page: @posts.current_page + 1) %></nav>
+    <% end %>
+  <% else %>
+    <p class="p6-empty">输入关键词开始搜索，支持标签组合。</p>
+  <% end %>
+</body>
+</html>

@@ -4,7 +4,7 @@
 <div class="profile-section hidden pending" name="StaffWikis" role="button" aria-expanded="false">
   <div class="profile-section-header">
     <%= svg_icon(:chevron_down) %>
-    <span>Investigations (<%= staff_wikis.count %>)</span>
+    <span>调查（<%= staff_wikis.count %>）</span>
   </div>
   <div class="profile-section-body styled-dtext">
     <% if staff_wikis.present? %>
@@ -14,7 +14,7 @@
         <% end %>
       </ul>
     <% end %>
-    <%= link_to "New Investigation", new_staff_wiki_path(staff_wiki: { related_type: "user", related_id: user.id, title: "User: #{user.name} #{Date.current}" }) %>
+    <%= link_to "新建调查", new_staff_wiki_path(staff_wiki: { related_type: "user", related_id: user.id, title: "User: #{user.name} #{Date.current}" }) %>
   </div>
 </div>
 <% end %>

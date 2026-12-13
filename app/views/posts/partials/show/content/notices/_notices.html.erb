@@ -46,11 +46,10 @@
   </div>
 <% end %>
 
-<% if @post.is_video? && !@post.video_sample_list[:has] %>
+<% if post.is_video? && !post.upstream_mirror_post && !post.video_sample_list[:has] %>
   <div class="notice notice-flagged">
     <div class="notice-pending-status">
-      The video in this post is still being processed. It may take a few minutes to complete.<br />
-      Playback on some devices may be affected.
+      视频的兼容版本正在生成，可能需要几分钟。部分设备暂时无法播放。
     </div>
   </div>
 <% end %>

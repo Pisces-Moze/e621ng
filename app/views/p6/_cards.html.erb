@@ -1,0 +1,89 @@
+<% @posts.each do |post| %>
+  <% proof = RecommendationVisit.verifier.generate([CurrentUser.id, post.id], purpose: :p6_card, expires_in: 1.hour) if @channel == "recommended" %>
+  <% author = post.uploader %>
+  <% actor = @authors.fetch(post.id) %>
+  <% avatar = UserAvatarUrlCache.get(author)&.last %>
+  <% followed = actor.following?(CurrentUser.user) %>
+  <% sources = [] %>
+  <% if post.is_video? %>
+    <% samples = post.video_sample_list %>
+    <% if samples[:original] && samples[:original][:url] %>
+      <% sources << { label: "原画", url: samples[:original][:url], height: samples[:original][:height].to_i } %>
+    <% end %>
+    <% (samples[:samples] || {}).each do |name, sample| %>
+      <% next if sample[:url].blank? %>
+      <% sources << { label: "#{name}P", url: sample[:url], height: sample[:height].to_i } %>
+    <% end %>
+    <% sources.sort_by! { |item| -item[:height] } %>
+  <% end %>
+  <% long_image = post.is_image? && post.image_height.to_i > post.image_width.to_i * 2 %>
+  <article class="p6-card" data-id="<%= post.id %>" data-visit="<%= p6_visit_path(post.id) %>" data-proof="<%= proof %>" data-quality="0">
+    <div class="p6-media <%= "p6-media--long" if long_image %>">
+      <% if post.is_video? %>
+        <video data-media="<%= sources.first ? sources.first[:url] : post.file_url %>"
+               data-sources="<%= h(sources.to_json) %>"
+               poster="<%= post.preview_file_url %>" muted playsinline webkit-playsinline loop preload="metadata"></video>
+        <% if sources.size > 1 %>
+          <button type="button" class="p6-quality" data-action="quality" aria-label="选择清晰度">
+            <b><%= sources.first[:label] %></b>
+          </button>
+        <% end %>
+      <% else %>
+        <%= image_tag post.large_file_url, loading: "lazy", decoding: "async", alt: "作品 ##{post.id}" %>
+      <% end %>
+    </div>
+    <div class="p6-scrim"></div>
+
+    <aside class="p6-rail">
+      <a class="p6-avatar" href="<%= p6_author_path(actor.key) %>" aria-label="<%= author.pretty_name %> 的主页">
+        <% if avatar %>
+          <%= image_tag avatar, alt: "", loading: "lazy" %>
+        <% else %>
+          <span class="p6-avatar-fallback"><%= author.pretty_name.first %></span>
+        <% end %>
+      </a>
+      <% if actor.subscription_tags.any? && author.id != CurrentUser.id %>
+        <button type="button" class="p6-follow" data-action="follow" data-author="<%= author.id %>"
+                data-url="<%= p6_follow_path(post.id) %>" aria-pressed="<%= followed %>"
+                aria-label="关注 <%= author.pretty_name %>"><%= followed ? "✓" : "+" %></button>
+      <% end %>
+
+      <button type="button" class="p6-act" data-action="vote"
+              data-url="<%= post_votes_path(post.id, format: :json) %>"
+              aria-pressed="<%= @votes.include?(post.id) %>" aria-label="喜欢">
+        <img class="p6-ico p6-ico--off" src="/p6/icons/love.svg" alt="">
+        <img class="p6-ico p6-ico--on" src="/p6/icons/loved.svg" alt="">
+        <b><%= post.display_up_score %></b>
+      </button>
+
+      <button type="button" class="p6-act" data-action="comment"
+              data-url="<%= p6_comments_path(post.id) %>" aria-label="评论">
+        <img class="p6-ico" src="/p6/icons/message.svg" alt="">
+        <b><%= post.display_comment_count %></b>
+      </button>
+
+      <button type="button" class="p6-act" data-action="favorite"
+              data-url="<%= favorites_path(format: :json) %>"
+              data-remove="<%= favorite_path(post.id, format: :json) %>"
+              aria-pressed="<%= @favorites.include?(post.id) %>" aria-label="收藏">
+        <img class="p6-ico p6-ico--off" src="/p6/icons/star-white.png" alt="">
+        <img class="p6-ico p6-ico--on" src="/p6/icons/star-yellow.png" alt="">
+        <b><%= post.fav_count %></b>
+      </button>
+
+      <button type="button" class="p6-act" data-action="share" data-url="<%= p6_video_path(post.id) %>"
+              data-title="作品 #<%= post.id %>" aria-label="分享">
+        <img class="p6-ico" src="/p6/icons/share-white.png" alt="">
+        <b>分享</b>
+      </button>
+    </aside>
+
+    <div class="p6-info">
+      <a class="p6-author" href="<%= p6_author_path(actor.key) %>">@<%= author.pretty_name %></a>
+      <% if post.description.present? %>
+        <p class="p6-desc"><%= truncate(post.description, length: 92) %></p>
+      <% end %>
+      <p class="p6-sound"><img class="p6-ico p6-ico--sm" src="/p6/icons/music.svg" alt=""> 原声 · <%= author.pretty_name %></p>
+    </div>
+  </article>
+<% end %>

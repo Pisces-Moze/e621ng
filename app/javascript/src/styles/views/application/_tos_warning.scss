@@ -30,7 +30,9 @@ body.scroll-lock {
   gap: 0.5rem;
 
   max-width: 600px;
-  width: 100%;
+  width: calc(100% - 1.5rem);
+  max-height: calc(100dvh - 1.5rem);
+  overflow-y: auto;
 
   font-family: "Roboto", Verdana, Geneva, sans-serif;
 

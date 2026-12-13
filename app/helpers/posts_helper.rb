@@ -63,7 +63,7 @@ module PostsHelper
     html = +""
 
     html << "Parent: "
-    html << link_to("post ##{post.parent_id}", post_path(id: post.parent_id))
+    html << link_to("post ##{post.parent_id}", catalog_post_path(id: post.parent_id))
     html << " (deleted)" if parent_post_set.parent.first.is_deleted?
 
     sibling_count = parent_post_set.children.count - 1
@@ -146,12 +146,14 @@ module PostsHelper
   end
 
   def post_score_block(post)
-    tag.span(post.score, class: "post-score-#{post.id} post-score #{score_class(post.score)}", title: "#{post.up_score} up/#{post.down_score} down")
+    tag.span(post.display_score, class: "post-score-#{post.id} post-score #{score_class(post.display_score)}",
+             title: "#{post.display_up_score} 赞 / #{post.display_down_score.abs} 踩")
   end
 
   def post_score_state(post)
-    return 0 if post.nil? || post.score == 0
-    post.score > 0 ? 1 : -1
+    return 0 if post.nil?
+
+    post.display_score <=> 0
   end
 
   def score_class(score)

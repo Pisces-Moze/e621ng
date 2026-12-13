@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>作品 #<%= @post.id %> · p6+</title>
+  <%= csrf_meta_tags %>
+  <%= stylesheet_link_tag "/p6.css" %>
+  <%= javascript_include_tag "/p6-detail.js", defer: true %>
+</head>
+<body class="p6-detail-page">
+  <header class="p6-detail-head">
+    <%= link_to p6_path, class: "p6-back", aria: { label: "返回" } do %>
+      <img class="p6-back-img" src="/p6/icons/back.png" alt="">
+    <% end %>
+    <span>作品详情</span>
+  </header>
+
+  <main class="p6-detail">
+    <div class="p6-detail-media">
+      <% if @post.is_video? %>
+        <video src="<%= @post.file_url %>" poster="<%= @post.preview_file_url %>" controls playsinline webkit-playsinline preload="metadata"></video>
+      <% else %>
+        <%= image_tag @post.large_file_url, alt: "作品 ##{@post.id}" %>
+      <% end %>
+    </div>
+
+    <section class="p6-detail-actions">
+      <button type="button" data-detail-action="vote" data-url="<%= post_votes_path(@post.id, format: :json) %>"
+              aria-pressed="<%= @voted %>">喜欢 <b><%= @post.display_up_score %></b></button>
+      <button type="button" data-detail-action="favorite" data-url="<%= favorites_path(format: :json) %>"
+              data-remove="<%= favorite_path(@post.id, format: :json) %>"
+              data-post="<%= @post.id %>" aria-pressed="<%= @favorited %>">收藏 <b><%= @post.fav_count %></b></button>
+      <% if @author.id != CurrentUser.id %>
+        <button type="button" data-author-follow data-url="<%= p6_follow_path(@post.id) %>"
+                aria-pressed="<%= @followed %>"><%= @followed ? "已关注" : "关注" %></button>
+      <% end %>
+    </section>
+
+    <section class="p6-detail-meta">
+      <%= link_to p6_author_path(@author.id) do %>
+        <strong>@<%= @author.pretty_name %></strong>
+      <% end %>
+      <% if @post.description.present? %><p><%= truncate(@post.description, length: 200) %></p><% end %>
+    </section>
+
+    <section class="p6-detail-comments">
+      <header><h2>评论 <%= @post.display_comment_count %></h2></header>
+      <div data-comments>
+        <% @comments.each do |comment| %>
+          <article data-comment-id="<%= comment.id %>">
+            <strong><%= comment.creator.pretty_name %></strong>
+            <p><%= comment.body %></p>
+            <footer>
+              <button type="button" data-comment-vote data-id="<%= comment.id %>"
+                      data-url="/comments/<%= comment.id %>/votes.json"
+                      aria-pressed="<%= @comment_votes.include?(comment.id) %>">
+                赞 <b><%= comment.score %></b>
+              </button>
+              <button type="button" data-comment-reply data-author="<%= comment.creator.pretty_name %>">回复</button>
+            </footer>
+          </article>
+        <% end %>
+      </div>
+      <form data-comment-form action="<%= comments_path(format: :json) %>">
+        <textarea required aria-label="评论内容" maxlength="10000" placeholder="善语结善缘，恶言伤人心"></textarea>
+        <button>发送</button>
+      </form>
+    </section>
+  </main>
+  <div class="p6-status" role="status"></div>
+</body>
+</html>

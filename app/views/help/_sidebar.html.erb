@@ -1,8 +1,9 @@
 <%# locals: (help_pages:, help: nil, params: {}) -%>
 
 <aside id="sidebar">
-  <h1>Help Pages</h1>
+  <h1>帮助目录</h1>
   <ul class="link-page">
+    <li><%= link_to "本站使用指南", local_help_guide_path %></li>
     <% help_pages.each do |page| %>
       <% if [params[:name], help&.name].include?(page.name) %>
         <li class="active"><span><%= page.pretty_title %></span></li>

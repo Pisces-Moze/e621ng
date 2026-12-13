@@ -174,6 +174,18 @@ RSpec.describe CommentsController do
       expect(response).to have_http_status(:ok)
       expect(response.parsed_body).to include("html")
     end
+
+    it "shows local and upstream comments together without importing upstream user records" do
+      UpstreamMirrorPost.create!(upstream_id: 123, native_post: comment.post, upstream_comments: [
+        { id: 456, body: "Upstream comment", creator_id: 789, creator_name: "Remote author", created_at: 1.day.ago.iso8601 }
+      ])
+
+      get comments_post_path(comment.post, format: :json)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.fetch("html")).to include("upstream-comment-456", "Upstream comment", comment.body)
+      expect(Comment.where(post_id: comment.post_id).pluck(:id)).to eq([comment.id])
+    end
   end
 
   # ---------------------------------------------------------------------------
@@ -265,7 +277,7 @@ RSpec.describe CommentsController do
       sign_in_as member
       patch comment_path(comment), params: { comment: { body: "updated body" } }
       expect(comment.reload.body).to eq("updated body")
-      expect(response).to redirect_to(post_path(comment.post_id))
+      expect(response).to redirect_to(catalog_post_path(comment.post))
     end
 
     it "returns 403 for a non-creator member" do

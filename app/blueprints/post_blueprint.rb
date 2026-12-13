@@ -4,11 +4,12 @@
 # rubocop:disable Lint/RedundantCopDisableDirective, Style/SymbolProc, Metrics/BlockLength
 
 class PostBlueprint < Blueprinter::Base
-  identifier :id
+  identifier(:id) { |post, options| options[:public_ids] ? post.catalog_id : post.id }
+  field :catalog_number
   # Fields are displayed in the same order that they are defined
 
-  field :created_at
-  field :updated_at
+  field(:created_at) { |post| post.display_uploaded_at }
+  field(:updated_at) { |post| post.display_updated_at }
   field :change_seq
 
   ### File Information ###
@@ -73,9 +74,9 @@ class PostBlueprint < Blueprinter::Base
   field :stats do |post|
     {
       score: {
-        up: post.up_score,
-        down: post.down_score,
-        total: post.score,
+        up: post.display_up_score,
+        down: post.display_down_score,
+        total: post.display_score,
       },
       fav_count: post.fav_count,
       is_favorited: post.is_favorited?,

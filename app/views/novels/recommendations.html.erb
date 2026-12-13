@@ -1,0 +1,37 @@
+<% content_for(:page_title) { "推荐作品" } %>
+<% filters = request.query_parameters.except("page", "batch") %>
+<div class="nvx-app nvx-recs">
+  <%= render "nav_linpx", active: :recs, back: novels_path, bar_title: "推荐" %>
+
+  <main class="nvx-main">
+    <div class="nvx-main-inner">
+      <div class="nvx-toolrow">
+        <%= render "filters", destination: recommendations_novels_path, keep_tag: true, submit_text: "搜索" %>
+      </div>
+
+      <%= render "tag_strip", tags: @browse_tags, destination: :recommendations_novels_path, filters: filters %>
+
+      <section class="nvx-section" aria-label="为你推荐">
+        <div class="nvx-section-head">
+          <h2>为你推荐</h2>
+          <% if @next_recommendation_batch %>
+            <%= link_to "换一批",
+                        recommendations_novels_path(request.query_parameters.except("page", "batch").merge("batch" => @next_recommendation_batch)),
+                        class: "nvx-btn nvx-btn-ghost nvx-btn-sm" %>
+          <% end %>
+        </div>
+
+        <% if @novels.any? %>
+          <div class="nvx-list">
+            <% @novels.each do |book| %>
+              <% token = NovelEngagement.token(book, CurrentUser.user, batch: @recommendation_batch) %>
+              <%= render "card", book: book, stats: @stats, link_params: { from_recommendation: token } %>
+            <% end %>
+          </div>
+        <% else %>
+          <p class="nvx-empty">暂无推荐，去 <%= link_to "书城", novels_path %> 看看。</p>
+        <% end %>
+      </section>
+    </div>
+  </main>
+</div>

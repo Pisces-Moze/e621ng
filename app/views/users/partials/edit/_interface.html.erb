@@ -1,8 +1,8 @@
 <!-- General -->
-<settings-group name="general">General</settings-group>
+<settings-group name="general">通用</settings-group>
 
 <settings-entry group="general" search="user account time zone timezone dates">
-  <settings-head>Time Zone</settings-head>
+  <settings-head>时区</settings-head>
   <settings-body>
     <%= form.input_field :time_zone,
       label: false,
@@ -12,52 +12,52 @@
 </settings-entry>
 
 <settings-entry group="general" class="with-button" search="themes colors palette fonts gestures appearance dark light">
-  <settings-head>Themes</settings-head>
+  <settings-head>主题</settings-head>
   <settings-body>
-    <%= link_to "Change Theme", theme_path, class: "st-button" %>
+    <%= link_to "切换主题", theme_path, class: "st-button" %>
   </settings-body>
   <settings-hint>
-    Site theme, fonts and gestures. Stored in this browser only.
+    站点主题、字体与手势设置，仅保存在当前浏览器。
   </settings-hint>
 </settings-entry>
 
 
 <!-- Input -->
-<settings-group name="input">Input</settings-group>
+<settings-group name="input">输入</settings-group>
 
 <settings-entry group="input" class="inline" search="keyboard hotkeys shortcut navigation enable disable">
-  <settings-head>Enable Keyboard Shortcuts</settings-head>
+  <settings-head>启用键盘快捷键</settings-head>
   <settings-body>
     <%= form.input_field :enable_keyboard_navigation, as: :boolean, class: "st-toggle" %>
     <%= form.label :enable_keyboard_navigation, "!", class: "st-toggle", role: "switch" %>
   </settings-body>
   <settings-hint>
-    The full list of shortcuts is available <%= link_to "here", keyboard_shortcuts_path %>.
+    完整快捷键列表见<%= link_to "这里", keyboard_shortcuts_path %>。
   </settings-hint>
 </settings-entry>
 
 <settings-entry group="input" class="inline" search="auto complete autocomplete suggestions enable disable">
-  <settings-head>Enable Auto Complete</settings-head>
+  <settings-head>启用自动补全</settings-head>
   <settings-body>
     <%= form.input_field :enable_auto_complete, as: :boolean, class: "st-toggle" %>
     <%= form.label :enable_auto_complete, "!", class: "st-toggle", role: "switch" %>
   </settings-body>
   <settings-hint>
-    Tag and user name suggestions.
+    输入时提示标签与用户名。
   </settings-hint>
 </settings-entry>
 
 
 <!-- Mobile -->
-<settings-group name="mobile">Mobile / Tablet</settings-group>
+<settings-group name="mobile">手机／平板</settings-group>
 
 <settings-entry group="mobile" class="inline" search="enable disable responsive mode mobile tablet layout">
-  <settings-head>Disable Responsive Mode</settings-head>
+  <settings-head>禁用响应式布局</settings-head>
   <settings-body>
     <%= form.input_field :disable_responsive_mode, as: :boolean, class: "st-toggle" %>
     <%= form.label :disable_responsive_mode, "!", class: "st-toggle", role: "switch" %>
   </settings-body>
   <settings-hint>
-    Disable alternative layout for mobile and tablet.
+    关闭手机与平板上的精简布局。
   </settings-hint>
 </settings-entry>

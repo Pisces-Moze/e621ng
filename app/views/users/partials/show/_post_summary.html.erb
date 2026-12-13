@@ -6,14 +6,14 @@
     <div class="profile-sample profile-uploads">
 
       <div class="profile-sample-header">
-        <%= link_to has_more_than_one_tag ? artist.name : "Artwork", posts_path(tags: artist.name), class: "title" %>
+        <%= link_to has_more_than_one_tag ? artist.name : "作品", posts_path(tags: artist.name), class: "title" %>
       </div>
 
       <div class="profile-sample-links">
-        <%= link_to(sanitize("<b>#{artist.tag&.post_count || 0}</b> total"), posts_path(tags: artist.name)) %>
+        <%= link_to(sanitize("<b>#{artist.tag&.post_count || 0}</b> 总计"), posts_path(tags: artist.name)) %>
         <% if CurrentUser.is_member? %>
           <span class="spacer"></span>
-          <%= link_to("Comments", comments_path(group_by: "comment", search: { post_tags_match: artist.name }), class: "profile-comments-link") %>
+          <%= link_to("评论", comments_path(group_by: "comment", search: { post_tags_match: artist.name }), class: "profile-comments-link") %>
         <% end %>
       </div>
 
@@ -29,16 +29,16 @@
   <div class="profile-sample profile-uploads">
 
     <div class="profile-sample-header">
-      <%= link_to "Uploads", posts_path(tags: "user:#{user.name}"), class: "title" %>
+      <%= link_to "上传作品", posts_path(tags: "user:#{user.name}"), class: "title" %>
     </div>
 
     <div class="profile-sample-links">
-      <%= link_to(sanitize("<b>#{user.post_upload_count - user.post_deleted_count}</b> total"), posts_path(tags: "user:#{user.name}")) %>
-      <%= link_to(sanitize("<b>#{user.post_deleted_count}</b> deleted"), deleted_posts_path(user_id: user.id)) %>
-      <%= link_to(sanitize("<b>#{user.own_post_replaced_count}</b> replaced"), post_replacements_path(search: { uploader_id_on_approve: user.id })) %>
-      <%= link_to(sanitize("<b>#{user.post_replacement_rejected_count}</b> rejected"), post_replacements_path(search: { creator_id: user.id, status: "rejected" })) %>
+      <%= link_to(sanitize("<b>#{user.post_upload_count - user.post_deleted_count}</b> 总计"), posts_path(tags: "user:#{user.name}")) %>
+      <%= link_to(sanitize("<b>#{user.post_deleted_count}</b> 已删除"), deleted_posts_path(user_id: user.id)) %>
+      <%= link_to(sanitize("<b>#{user.own_post_replaced_count}</b> 已替换"), post_replacements_path(search: { uploader_id_on_approve: user.id })) %>
+      <%= link_to(sanitize("<b>#{user.post_replacement_rejected_count}</b> 已驳回"), post_replacements_path(search: { creator_id: user.id, status: "rejected" })) %>
       <span class="spacer"></span>
-      <%= link_to("Comments", comments_path(group_by: "comment", search: { poster_id: user.id }), class: "profile-comments-link") %>
+      <%= link_to("评论", comments_path(group_by: "comment", search: { poster_id: user.id }), class: "profile-comments-link") %>
     </div>
 
     <div class="profile-sample-posts">
@@ -52,11 +52,11 @@
   <div class="profile-sample profile-favorites">
 
     <div class="profile-sample-header">
-      <%= link_to "Favorites", favorites_path(user_id: user.id), class: "title" %>
+      <%= link_to "收藏", favorites_path(user_id: user.id), class: "title" %>
     </div>
 
     <div class="profile-sample-links">
-      <%= link_to(sanitize("<b>#{user.favorite_count}</b> total"), favorites_path(user_id: user.id)) %>
+      <%= link_to(sanitize("<b>#{user.favorite_count}</b> 总计"), favorites_path(user_id: user.id)) %>
       <% if user.enable_privacy_mode? || user.is_restricted? %>
         <span>[hidden]</span>
       <% end %>

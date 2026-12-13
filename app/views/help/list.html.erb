@@ -5,23 +5,23 @@
 
     <% if CurrentUser.is_admin? %>
       <section id="content">
-        <h2>Help Entries</h2>
+        <h2>帮助条目</h2>
         <div>
           <table id="help-table" class="striped" style="width:800px;">
             <thead>
             <tr>
               <th style="width:15%"></th>
-              <th style="width:15%">Name</th>
-              <th style="width:15%">Wiki Page</th>
-              <th style="width:30%">Related Pages</th>
+              <th style="width:15%">名称</th>
+              <th style="width:15%">百科条目</th>
+              <th style="width:30%">相关页面</th>
             </tr>
             </thead>
             <tbody>
             <% @help_pages.each do |help| %>
               <tr>
                 <td>
-                  <%= link_to "Edit", edit_help_page_path(help) %> |
-                  <%= link_to "Delete", help_page_path(help), method: :delete, data: { confirm: "Are you sure you want to delete this entry?" } %>
+                  <%= link_to "编辑", edit_help_page_path(help) %> |
+                  <%= link_to "删除", help_page_path(help), method: :delete, data: { confirm: "确定删除这个帮助条目吗？" } %>
                 </td>
 
                 <td><%= link_to help.pretty_title, help_page_path(id: help.name) %></td>
@@ -43,5 +43,5 @@
 </div>
 
 <% content_for(:page_title) do %>
-  Help Index
+  帮助条目列表
 <% end %>

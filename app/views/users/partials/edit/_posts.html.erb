@@ -1,112 +1,112 @@
 <!-- Viewing -->
-<settings-group name="viewing">Viewing</settings-group>
+<settings-group name="viewing">浏览</settings-group>
 
 <settings-entry group="viewing" search="default images width fit horizontal vertical sample large original display show scale posts">
-  <settings-head><%= form.label :default_image_size, "Default image width" %></settings-head>
+  <settings-head><%= form.label :default_image_size, "默认图片尺寸" %></settings-head>
   <settings-body>
     <%= form.input_field :default_image_size,
       label: false,
-      collection: [["Original", "original"], ["Fit (Horizontal)", "fit"], ["Fit (Vertical)", "fitv"], ["Sample (#{Danbooru.config.large_image_width}px)", "large"]],
+      collection: [["原图", "original"], ["适应（横向）", "fit"], ["适应（纵向）", "fitv"], ["样本图（#{Danbooru.config.large_image_width}px）", "large"]],
       include_blank: false
     %>
   </settings-body>
   <settings-hint>
-    Show original image size, scaled to fit, scaled to fit vertically, or show resized 850 pixel sample version.
+    可选：显示原图、按宽度适应、按高度适应，或显示缩放后的 850 像素样本图。
   </settings-hint>
 </settings-entry>
 
 <settings-entry group="viewing" class="inline" search="show hide collapse expand posts descriptions">
-  <settings-head>Collapse Descriptions</settings-head>
+  <settings-head>折叠描述</settings-head>
   <settings-body>
     <%= form.input_field :description_collapsed_initially, as: :boolean, class: "st-toggle" %>
     <%= form.label :description_collapsed_initially, "!", class: "st-toggle", role: "switch" %>
   </settings-body>
   <settings-hint>
-    Do not expand post descriptions on page load.
+    打开页面时不自动展开作品描述。
   </settings-hint>
 </settings-entry>
 
 
 <!-- Search results -->
-<settings-group name="results">Search Results</settings-group>
+<settings-group name="results">搜索结果</settings-group>
 
 <settings-entry group="results" search="posts number page display show search results">
-  <settings-head><%= form.label :per_page, "Posts per page" %></settings-head>
+  <settings-head><%= form.label :per_page, "每页作品数" %></settings-head>
   <settings-body>
     <%= form.input_field :per_page, label: false, as: :select, collection: (25..250).step(25), include_blank: false %>
   </settings-body>
 </settings-entry>
 
 <settings-entry group="results" class="inline" search="show hide posts thumbnails statistics stats search results">
-  <settings-head>Show Statistics</settings-head>
+  <settings-head>显示统计信息</settings-head>
   <settings-body>
     <%= form.input_field :show_post_statistics, as: :boolean, class: "st-toggle" %>
     <%= form.label :show_post_statistics, "!", class: "st-toggle", role: "switch" %>
   </settings-body>
   <settings-hint>
-    Show post stats below posts on search pages.
+    在搜索结果的作品下方显示统计数据。
   </settings-hint>
 </settings-entry>
 
 
 <!-- Comments -->
-<settings-group name="comments">Comments</settings-group>
+<settings-group name="comments">评论</settings-group>
 
 <settings-entry group="comments" search="comments score rating upvotes downvotes display show hide threshold">
-  <settings-head><%= form.label :comment_threshold %></settings-head>
+  <settings-head><%= form.label :comment_threshold, "评论分数阈值" %></settings-head>
   <settings-body>
     <%= form.input_field :comment_threshold, label: false %>
   </settings-body>
   <settings-hint>
-    Comments below this score will be hidden by default.
+    分数低于该值的评论默认隐藏。
   </settings-hint>
 </settings-entry>
 
 <settings-entry group="comments" class="inline" search="posts comments show hide display hidden">
-  <settings-head><%= form.label :hide_comments %></settings-head>
+  <settings-head><%= form.label :hide_comments, "隐藏评论区" %></settings-head>
   <settings-body>
     <%= form.input_field :hide_comments, as: :boolean, class: "st-toggle" %>
     <%= form.label :hide_comments, "!", class: "st-toggle", role: "switch" %>
   </settings-body>
   <settings-hint>
-    Do not show the comments section on post pages.
+    作品页不显示评论区。
   </settings-hint>
 </settings-entry>
 
 <settings-entry group="comments" class="inline" search="posts comments show hide display own all your hidden">
-  <settings-head><%= form.label :show_hidden_comments, "Show #{CurrentUser.user.is_staff? ? 'all' : 'your'} hidden comments" %></settings-head>
+  <settings-head><%= form.label :show_hidden_comments, "显示#{CurrentUser.user.is_staff? ? '全部' : '你的'}隐藏评论" %></settings-head>
   <settings-body>
     <%= form.input_field :show_hidden_comments, as: :boolean, class: "st-toggle" %>
     <%= form.label :show_hidden_comments, "!", class: "st-toggle", role: "switch" %>
   </settings-body>
   <settings-hint>
-    Show <%= CurrentUser.user.is_staff? ? "all" : "your" %> hidden comments on comment pages.
+    在评论页显示<%= CurrentUser.user.is_staff? ? "全部" : "你的" %>隐藏评论。
   </settings-hint>
 </settings-entry>
 
 
 <!-- Tagging & uploading -->
-<settings-group name="tagging">Tagging & Uploading</settings-group>
+<settings-group name="tagging">打标与上传</settings-group>
 
 <settings-entry group="tagging" class="bigtext" search="posts tags frequent favorite related tagging">
-  <settings-head>Frequent Tags</settings-head>
+  <settings-head>常用标签</settings-head>
   <settings-body>
     <%= form.input_field :favorite_tags, label: false, autocomplete: "tag-query", rows: 5 %>
   </settings-body>
   <settings-hint>
-    A list of tags that you use often. Single line, maximum of 200.<br />They will appear when using the list of Related Tags.
+    你常用的标签，单行填写，最多 200 个。<br />它们会出现在「相关标签」列表中。
   </settings-hint>
 </settings-entry>
 
 <% if @user.post_upload_count >= 10 %>
 <settings-entry group="tagging" class="inline" search="show hide compact uploader upload posts">
-  <settings-head>Compact Uploader</settings-head>
+  <settings-head>精简上传器</settings-head>
   <settings-body>
     <%= form.input_field :enable_compact_uploader, as: :boolean, class: "st-toggle" %>
     <%= form.label :enable_compact_uploader, "!", class: "st-toggle", role: "switch" %>
   </settings-body>
   <settings-hint>
-    A more compact and less guided post uploader.
+    更紧凑、引导更少的上传界面。
   </settings-hint>
 </settings-entry>
 <% end %>

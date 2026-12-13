@@ -2,7 +2,7 @@
   class="pagination <%= display_class %>"
   aria-label="Pagination"
   data-total="<%= last_page %>"
-  data-current="<%= current_page %>"
+  data-current="<%= displayed_page_number %>"
 >
   <%# Prev button %>
   <% if has_prev? %>
@@ -42,6 +42,8 @@
         <%= link_to(page, nav_params_for(page), class: "page") %>
       <% end %>
     <% end %>
+  <% elsif (number = displayed_page_number) %>
+    <span class="page current" aria-current="page">第 <%= number %> 页</span>
   <% end %>
 
   <%# Next button %>

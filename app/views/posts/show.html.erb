@@ -3,46 +3,54 @@
   <% selected_tab = !CurrentUser.hide_comments? && cookies[:post_tab] == "comments" ? "comments" : "tags" %>
   <div class="post-display" id="post-show-display">
 
-    <div class="search">
-      <%= render "posts/partials/common/search", title: "Posts", tags: params[:q] %>
-      <%= render "posts/partials/index/controls" %>
-    </div>
+    <%= render "posts/partials/common/workspace_search", tags: params[:q] %>
 
-    <%= tag.div(class: "sidebar", **MobileTabsComponent.panel_attributes(id: "post-show-tags", active: selected_tab == "tags")) do %>
+    <%= tag.div(class: "sidebar post-workspace-details", **MobileTabsComponent.panel_attributes(id: "post-show-tags", active: selected_tab == "tags")) do %>
       <%= render partial: "application/blacklist", locals: { post_id: @post.id } %>
 
       <section id="tag-list">
         <%= render partial: "/posts/partials/show/sidebar/tag_list", locals: { post: @post, query: params[:q] } %>
       </section>
 
-      <section id="post-information">
-        <h3>Information</h3>
-        <%= render "posts/partials/show/sidebar/information", :post => @post %>
+      <%# 侧栏信息区整理为手风琴：每个 <section> 保留原 id，仅把标题升级为可点击的
+          <button class="modern-accordion-trigger">，主体内容包进 .modern-accordion-body。
+          默认全部展开，点击标题折叠；无 JS 时 CSS 保持全部可见，不影响内容可达性。 %>
+      <section id="post-information" class="modern-accordion" data-modern-accordion>
+        <h3><button type="button" class="modern-accordion-trigger" aria-expanded="true" aria-controls="post-information-body"><span>Information</span><%= svg_icon(:chevron_down, class: "modern-accordion-chevron") %></button></h3>
+        <div id="post-information-body" class="modern-accordion-body">
+          <%= render "posts/partials/show/sidebar/information", :post => @post %>
+        </div>
       </section>
 
       <% if CurrentUser.user.is_member? %>
-        <section id="post-options">
-          <h3>Options</h3>
-          <%= render "posts/partials/show/sidebar/options", :post => @post %>
+        <section id="post-options" class="modern-accordion" data-modern-accordion>
+          <h3><button type="button" class="modern-accordion-trigger" aria-expanded="true" aria-controls="post-options-body"><span>Options</span><%= svg_icon(:chevron_down, class: "modern-accordion-chevron") %></button></h3>
+          <div id="post-options-body" class="modern-accordion-body">
+            <%= render "posts/partials/show/sidebar/options", :post => @post %>
+          </div>
         </section>
       <% end %>
 
       <% if CurrentUser.user.is_logged_in? %>
-        <section id="post-history">
-          <h3>History</h3>
-          <%= render "posts/partials/show/sidebar/history", :post => @post %>
+        <section id="post-history" class="modern-accordion" data-modern-accordion data-modern-default-open="false">
+          <h3><button type="button" class="modern-accordion-trigger" aria-expanded="true" aria-controls="post-history-body"><span>History</span><%= svg_icon(:chevron_down, class: "modern-accordion-chevron") %></button></h3>
+          <div id="post-history-body" class="modern-accordion-body">
+            <%= render "posts/partials/show/sidebar/history", :post => @post %>
+          </div>
         </section>
       <% end %>
 
-      <section id="post-related-images">
-        <h3>Related</h3>
-        <%= render "posts/partials/show/sidebar/related", :post => @post %>
+      <section id="post-related-images" class="modern-accordion" data-modern-accordion data-modern-default-open="false">
+        <h3><button type="button" class="modern-accordion-trigger" aria-expanded="true" aria-controls="post-related-images-body"><span>Related</span><%= svg_icon(:chevron_down, class: "modern-accordion-chevron") %></button></h3>
+        <div id="post-related-images-body" class="modern-accordion-body">
+          <%= render "posts/partials/show/sidebar/related", :post => @post %>
+        </div>
       </section>
 
       <div class="go-up"><button type="button" class="st-button kinetic" title="Scroll to top" aria-label="Scroll to top"><%= svg_icon(:corner_right_up) %></button></div>
     <% end %>
 
-    <div class="content">
+    <section class="content post-workspace-media" aria-label="作品媒体与操作">
       <%= render "ads/leaderboard", area: :top, tag_string: @post.ad_tag_string %>
 
       <div id="image-and-nav">
@@ -54,12 +62,19 @@
         <% end %>
 
         <div id="post-notices-top">
+          <% if (mirror = @post.upstream_mirror_post) %>
+            <%= render "posts/partials/show/content/notices/upstream", mirror: mirror %>
+          <% end %>
           <% if CurrentUser.is_staff? %>
             <%= render "posts/partials/show/content/notices/notices", post: @post %>
           <% end %>
         </div>
 
-        <%= tag.section(id: "image-container", class: "blacklistable", **PostPresenter.data_attributes(@post)) do -%>
+        <%= tag.section(id: "image-container", class: "blacklistable", data: {
+          dwell_token: @recommendation_dwell_token,
+          dwell_url: (recommendation_dwell_path if @recommendation_dwell_token),
+          **PostPresenter.data_attributes(@post).fetch(:data),
+        }) do -%>
           <div id="note-container" enabled="false"></div>
           <div id="note-preview"></div>
           <%= render "posts/partials/show/content/embedded/embedded", post: @post %>
@@ -118,12 +133,12 @@
           data-action="artist"
           data-status="waiting"
         >
-          <div id="post-recommendations-tabs" role="tablist">
+          <div id="post-recommendations-tabs" role="tablist" class="post-recommendations-tabs">
             <% if artist_tab_available %>
             <button
               type="button"
               role="tab"
-              class="st-button"
+              class="st-button post-recommendations-tab-button"
               id="post-recommendations-tab-artist"
               data-action="artist"
               aria-controls="post-recommendations-list"
@@ -134,7 +149,7 @@
             <button
               type="button"
               role="tab"
-              class="st-button"
+              class="st-button post-recommendations-tab-button"
               id="post-recommendations-tab-tags"
               data-action="tags"
               aria-controls="post-recommendations-list"
@@ -145,7 +160,7 @@
           <div id="post-recommendations-toggle">
             <button
               type="button"
-              class="st-button"
+              class="st-button post-recommendations-toggle-button"
               data-action="reveal"
               aria-controls="post-recommendations"
               aria-expanded="<%= cookies[:post_recs] != "1" %>"
@@ -168,17 +183,17 @@
         <%= render "posts/partials/show/content/artist_subscribe", post: @post %>
       <% end %>
 
-      <section id="note-staging" style="display: none;">
+      <section id="note-staging" style="display: none;" data-upstream-md5="<%= @post.md5 %>" data-upstream-notes-url="<%= p6_annotations_path(@post.id) if @post.upstream_mirror_post %>">
         <% if @post.can_have_notes? && @post.has_notes?  %>
           <% cache("p/#{@post.id}/n/#{@post.last_noted_at.to_i}") do %>
             <%= render :partial => "notes/note", :collection => @post.notes.active %>
           <% end %>
         <% end %>
       </section>
-    </div>
+    </section>
 
     <% mobile_tabs = [{ key: "tags", label: "Tags", panel: "post-show-tags" }] %>
-    <% mobile_tabs << { key: "comments", label: "Comments (#{@post.comment_count})", panel: "post-show-comments" } unless CurrentUser.hide_comments? %>
+    <% mobile_tabs << { key: "comments", label: "评论 (#{@post.display_comment_count})", panel: "post-show-comments" } unless CurrentUser.hide_comments? %>
     <%= render MobileTabsComponent.new(
       id: "mobile-tabs",
       html_class: "tabs",
@@ -221,13 +236,14 @@
   <% if @fixup_post_url %>
     <%= javascript_tag nonce: true do -%>
       // This just fixes up the history path for this page so you don't end up getting the wrong url when navigating.
-      history.replaceState({}, "", <%= post_path(@post, q: params[:q]).to_json.html_safe %>);
+      <% browse_keys = %i[q browse_page browse_limit browse_order] %>
+      history.replaceState({}, "", <%= catalog_post_path(@post, params.slice(*browse_keys).permit(*browse_keys).to_h).to_json.html_safe %>);
     <% end -%>
   <% end %>
 </div></div>
 
 <% content_for(:page_title) do %>
-  #<%= @post.id %>
+  #<%= @post.catalog_number %>
 <% end %>
 
 <% content_for(:html_header) do %>

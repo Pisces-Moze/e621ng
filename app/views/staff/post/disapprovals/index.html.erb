@@ -25,7 +25,7 @@
         <% @post_disapprovals.each do |post_disapproval| %>
           <tr>
             <td>
-              <%= link_to "post ##{post_disapproval.post_id}", post_path(post_disapproval.post_id) %>
+              <%= link_to "post ##{post_disapproval.post_id}", catalog_post_path(post_disapproval.post_id) %>
               <%= link_to "»", staff_post_disapprovals_path(search: params[:search].merge(post_id: post_disapproval.post_id)) %>
             </td>
             <td class="col-expand"><%= format_text(post_disapproval.message) %></td>

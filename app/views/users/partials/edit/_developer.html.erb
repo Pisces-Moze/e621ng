@@ -3,23 +3,23 @@
 <settings-group name="api">API</settings-group>
 
 <settings-entry group="api" class="with-button" search="api keys key access automated scripts developer">
-  <settings-head>API Keys</settings-head>
+  <settings-head>API 密钥</settings-head>
   <settings-body>
-    <%= link_to "Manage API Keys", api_keys_path, class: "st-button" %>
+    <%= link_to "管理 API 密钥", api_keys_path, class: "st-button" %>
   </settings-body>
   <settings-hint>
-    API access for automated processes.
+    供自动化程序访问的 API。
   </settings-hint>
 </settings-entry>
 
 <% if Danbooru.config.enable_oauth_provider? && CurrentUser.user.can_manage_oauth_applications? %>
 <settings-entry group="api" class="with-button" search="oauth openid connect applications apps clients developer register">
-  <settings-head>OAuth Applications</settings-head>
+  <settings-head>OAuth 应用</settings-head>
   <settings-body>
-    <%= link_to "Manage OAuth Applications", mine_oauth_applications_path, class: "st-button" %>
+    <%= link_to "管理 OAuth 应用", mine_oauth_applications_path, class: "st-button" %>
   </settings-body>
   <settings-hint>
-    Your applications that connect to the site.
+    你创建并接入本站的应用。
   </settings-hint>
 </settings-entry>
 <% end %>
@@ -27,14 +27,14 @@
 
 
 <!-- Customization -->
-<settings-group name="customization">Customization</settings-group>
+<settings-group name="customization">自定义</settings-group>
 
 <settings-entry group="customization" class="bigtext" search="customize custom css styles developer">
-  <settings-head>Custom CSS</settings-head>
+  <settings-head>自定义 CSS</settings-head>
   <settings-body>
     <%= form.input_field :custom_style, label: false, rows: 8 %>
   </settings-body>
   <settings-hint>
-    Apply <a href="https://en.wikipedia.org/wiki/CSS">CSS Styles</a> to the whole website.
+    为整个站点应用<a href="https://en.wikipedia.org/wiki/CSS">自定义 CSS 样式</a>。
   </settings-hint>
 </settings-entry>

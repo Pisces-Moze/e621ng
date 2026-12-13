@@ -1,0 +1,40 @@
+<% content_for(:page_title) { "审核 · #{@novel.draft['title']}" } %>
+<section class="adm-card">
+  <div class="adm-card-body">
+  <p><%= link_to "返回小说审核", staff_novel_reviews_path %></p>
+  <% chapters = NovelManuscript.from(@novel.draft) %>
+  <p><%= @novel.author.name %> · <%= NovelManuscript.word_count(chapters) %> 字</p>
+  <% author_url = @novel.draft["author_url"].to_s.strip %>
+  <% if author_url.present? && Novel.valid_author_url?(author_url) %>
+    <div class="novel-author-link-warning" data-author-url-warning
+         style="border: 2px solid var(--color-link, #2f6fed); background: #eef4ff; padding: .75rem 1rem; margin: .75rem 0;">
+      <p><strong style="color: var(--color-link, #2f6fed);">本稿包含外部作者链接，请人工确认目标站点可信</strong></p>
+      <p>作者链接：<a href="<%= author_url %>" target="_blank" rel="noopener noreferrer nofollow"><%= author_url %></a></p>
+      <p>域名：<strong style="color: var(--color-link, #2f6fed);"><%= Novel.author_url_host(author_url) %></strong></p>
+    </div>
+  <% end %>
+  <% if @novel.draft_cover_id %>
+    <%= image_tag cover_staff_novel_review_path(@novel), alt: "稿件封面", width: 160 %>
+  <% end %>
+  <% @novel.draft_tag_groups.each do |category, names| %>
+    <p><strong><%= Novel::TAG_CATEGORIES.fetch(category) %></strong> <%= names.join("、") %></p>
+  <% end %>
+  <h2>简介</h2>
+  <p><%= @novel.draft["synopsis"] %></p>
+  <h2>正文</h2>
+  <%= render "novels/manuscript", chapters: chapters %>
+  <%= form_with url: staff_novel_review_path(@novel), method: :patch do %>
+    <%= hidden_field_tag :lock_version, @novel.lock_version %>
+    <div class="adm-field">
+      <%= label_tag :content_rating, "发布内容分级" %>
+      <%= select_tag :content_rating, options_for_select(Novel::CONTENT_RATINGS.invert, @novel.draft_rating), include_blank: "选择分级" %>
+    </div>
+    <p><%= label_tag :note, "审核意见（退回时必填）" %></p>
+    <%= text_area_tag :note, nil, rows: 3, maxlength: 2000 %>
+    <p>
+      <%= button_tag "批准发布", name: :decision, value: "approve", class: "adm-btn adm-btn-primary" %>
+      <%= button_tag "退回", name: :decision, value: "reject", class: "adm-btn" %>
+    </p>
+  <% end %>
+  </div>
+</section>

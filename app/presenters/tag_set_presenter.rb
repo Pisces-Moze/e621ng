@@ -54,7 +54,7 @@ class TagSetPresenter < Presenter
   private
 
   def tags
-    @_tags ||= Tag.where(name: tag_names).select(:name, :post_count, :category)
+    @_tags ||= Tag.where(name: tag_names).select(:name, :post_count, :mirrored_post_count, :category)
   end
 
   def tags_by_category

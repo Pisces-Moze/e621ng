@@ -32,7 +32,7 @@
       </div>
 
       <div class="pv-post pv-content">
-        <%= link_to("#{post_version.post_id}:#{post_version.version}", post_path(post_version.post_id)) %>
+        <%= link_to("#{post_version.post_id}:#{post_version.version}", catalog_post_path(post_version.post_id)) %>
       </div>
       <div class="pv-date pv-content">
         <% if post_version.updater && post_version.details_visible? %>

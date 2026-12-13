@@ -1,16 +1,24 @@
+map $http_x_forwarded_proto $e621_client_scheme {
+  default $scheme;
+  https https;
+}
+
 limit_req_zone $binary_remote_addr zone=openpanel:10m rate=10r/s;
+
 
 server {
   listen ${NGINX_PORT};
-  server_name localhost;
+  server_name ${PUBLIC_HOST} localhost;
   root /app/public;
   index index.html;
   access_log off;
   client_max_body_size 100m;
 
-  location /data {
-    expires max;
-    break;
+  location = /data { return 403; }
+
+  location /data/ {
+    auth_request /_site_session_check;
+    add_header Cache-Control "private, no-store" always;
   }
 
   location /data/download/deleted/ {
@@ -26,13 +34,15 @@ server {
   }
 
   location /data/download/ {
+    auth_request /_site_session_check;
     alias /app/public/data/;
     add_header Content-Disposition 'attachment; filename="$arg_filename"';
-    expires max;
+    add_header Cache-Control "private, no-store" always;
   }
 
   location /data/deleted/ {
-    add_header Cache-Control "private";
+    auth_request /_site_session_check;
+    add_header Cache-Control "private, no-store" always;
     secure_link $arg_auth,$arg_expires;
     secure_link_md5 "$secure_link_expires $uri $arg_uid ${DANBOORU_PROTECTED_FILE_SECRET}";
     if ($secure_link = "") {
@@ -44,7 +54,8 @@ server {
   }
 
   location /data/replacements/ {
-    add_header Cache-Control "private";
+    auth_request /_site_session_check;
+    add_header Cache-Control "private, no-store" always;
     secure_link $arg_auth,$arg_expires;
     secure_link_md5 "$secure_link_expires $uri $arg_uid ${DANBOORU_REPLACEMENT_FILE_SECRET}";
     if ($secure_link = "") {
@@ -56,7 +67,8 @@ server {
   }
 
   location /data/staff_files/ {
-    add_header Cache-Control "private";
+    auth_request /_site_session_check;
+    add_header Cache-Control "private, no-store" always;
     secure_link $arg_auth,$arg_expires;
     secure_link_md5 "$secure_link_expires $uri $arg_uid ${DANBOORU_STAFF_FILE_SECRET}";
     if ($secure_link = "") {
@@ -67,19 +79,64 @@ server {
     }
   }
 
+  location = /manifest.json {
+    types {}
+    default_type application/manifest+json;
+    add_header Cache-Control "public, max-age=300" always;
+    try_files $uri =404;
+  }
+
+  location = /pwa-worker.js {
+    add_header Cache-Control "no-cache" always;
+    try_files $uri =404;
+  }
+
+  location = /p6-douyin { return 403; }
+
+  location ^~ /p6-douyin/ {
+    auth_request /_site_session_check;
+    gzip on;
+    gzip_types application/javascript text/javascript text/css;
+    gzip_vary on;
+    add_header Cache-Control "private, no-cache" always;
+    try_files $uri =404;
+  }
+
   location /tags/autocomplete.json {
+    auth_request /_site_session_check;
+    add_header Cache-Control "private, no-store" always;
     proxy_pass http://autocompleted:8118/;
     proxy_redirect off;
   }
+
+  location = /_site_session_check {
+    internal;
+    proxy_pass http://app_server/internal/site-file-access;
+    proxy_method GET;
+    proxy_pass_request_body off;
+    proxy_set_header Content-Length "";
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Host "";
+    proxy_set_header X-Forwarded-Port "";
+    proxy_set_header X-Forwarded-Proto $e621_client_scheme;
+    proxy_set_header Origin $http_origin;
+    proxy_set_header X-Site-Original-URI $request_uri;
+  }
+
+  location = /internal/site-file-access { return 404; }
 
   location @app_server {
     proxy_pass http://app_server;
     proxy_redirect off;
     proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header Host $host:$server_port;
+    proxy_set_header Host $http_host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Port $server_port;
-    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host "";
+    proxy_set_header X-Forwarded-Port "";
+    proxy_set_header X-Forwarded-Proto $e621_client_scheme;
+    proxy_set_header Origin $http_origin;
   }
 
   location / {
@@ -91,5 +148,5 @@ server {
 }
 
 upstream app_server {
-  server e621:9000;
+  server e621ng-upstream-mirror-e621-1:9000;
 }

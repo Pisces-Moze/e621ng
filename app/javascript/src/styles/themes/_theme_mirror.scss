@@ -1,0 +1,80 @@
+body:not([data-th-main]),
+body[data-th-main="modern"] {
+  color-scheme: light;
+  --color-background: #f5f6f8;
+  --color-foreground: #ffffff;
+  --color-section: #edf1f6;
+  --color-section-lighten-5: #f2f5f9;
+  --color-section-lighten-10: #f9fbfd;
+  --color-section-darken-5: #dfe6ee;
+  --color-section-pending: #fff4e5;
+  --color-section-pending-border: #c08a37;
+  --color-table-border: #dce3ec;
+  --color-text: #151a22;
+  --color-text-muted: #546171;
+  --color-text-table-header: #263344;
+  --color-link: #244fcb;
+  --color-link-hover: #163ca9;
+  --color-link-active: #224bbf;
+  --color-button-inactive: #546171;
+  --color-button-active: #1c48bf;
+  --color-dtext-quote: #344f73;
+  --color-dtext-code: #784b16;
+  --color-tag-general: #3f536e;
+  --color-tag-artist: #8c5300;
+  --color-tag-contributor: #505964;
+  --color-tag-copyright: #8c1585;
+  --color-tag-character: #226a36;
+  --color-tag-species: #a33c18;
+  --color-tag-invalid: #a52427;
+  --color-tag-meta: #414b5b;
+  --color-tag-lore: #256d30;
+  --color-tag-pool: #755524;
+  --color-user-member: #244fcb;
+  --color-user-privileged: #244fcb;
+  --color-user-blocked: #505964;
+  --color-user-former-staff: #26683d;
+  --color-user-admin: #895900;
+  --image-background: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  body:not([data-th-main]),
+  body[data-th-main="modern"] {
+    color-scheme: dark;
+    --color-background: #0e1117;
+    --color-foreground: #171d27;
+    --color-section: #202838;
+    --color-section-lighten-5: #293348;
+    --color-section-lighten-10: #34415a;
+    --color-section-darken-5: #181f2c;
+    --color-section-pending: #302617;
+    --color-section-pending-border: #b17c2c;
+    --color-table-border: #354156;
+    --color-text: #e8edf5;
+    --color-text-muted: #aab7ca;
+    --color-text-table-header: #d9e4f1;
+    --color-link: #a0baff;
+    --color-link-hover: #c6d4ff;
+    --color-link-active: #b3c8ff;
+    --color-button-inactive: #aab7ca;
+    --color-button-active: #a0baff;
+    --color-dtext-quote: #a6bad8;
+    --color-dtext-code: #edc68c;
+    --color-tag-general: #c8d6eb;
+    --color-tag-artist: #ffcd73;
+    --color-tag-contributor: #bcc6d2;
+    --color-tag-copyright: #f1a0e8;
+    --color-tag-character: #91dba4;
+    --color-tag-species: #ffa984;
+    --color-tag-invalid: #ffa1a8;
+    --color-tag-meta: #d5def0;
+    --color-tag-lore: #a1d4a0;
+    --color-tag-pool: #efd0a0;
+    --color-user-member: #a0baff;
+    --color-user-privileged: #a0baff;
+    --color-user-blocked: #aab7ca;
+    --color-user-former-staff: #91dba4;
+    --color-user-admin: #ffcd73;
+  }
+}

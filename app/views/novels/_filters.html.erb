@@ -1,0 +1,37 @@
+<%= form_with url: destination, method: :get, class: "novel-filters" do %>
+  <% if local_assigns[:keep_tag] && params[:tag].is_a?(String) %>
+    <%= hidden_field_tag :tag, params[:tag] %>
+    <%= hidden_field_tag :category, params[:category] %>
+  <% end %>
+  <div class="novel-filter-search">
+    <%= search_field_tag :q, @query, maxlength: 100, placeholder: "搜索书名或简介", aria: { label: "小说搜索" } %>
+    <%= button_tag type: "submit", class: "st-button", aria: { label: "搜索小说" } do %>
+      <%= svg_icon(:search) %><% if local_assigns[:submit_text].present? %><span><%= local_assigns[:submit_text] %></span><% end %>
+    <% end %>
+  </div>
+  <details class="novel-filter-options">
+    <summary class="st-button"><%= svg_icon(:sliders) %> 筛选<%= " · #{Novel.available_ratings[@content_rating]}" if Novel.available_ratings.key?(@content_rating) %></summary>
+    <div class="novel-filter-panel">
+      <fieldset class="novel-rating-filter">
+        <legend>内容分级</legend>
+        <div class="stm-toggle rating-toggle">
+          <% { "" => "全部可见分级" }.merge(Novel.available_ratings).each do |value, name| %>
+            <% input_id = "novel-filter-rating-#{value.presence || 'all'}" %>
+            <%= radio_button_tag :rating, value, @content_rating.to_s == value, id: input_id %>
+            <%= label_tag input_id do %>
+              <%= svg_icon("rating_#{value}".to_sym) if value.present? %><%= name %>
+            <% end %>
+          <% end %>
+        </div>
+      </fieldset>
+      <% if @sort %>
+        <div><%= label_tag :sort, "排序" %>
+          <%= select_tag :sort, options_for_select(NovelsController::SORTS.invert, @sort) %>
+        </div>
+      <% end %>
+      <div class="novel-filter-actions">
+        <%= submit_tag "应用筛选", class: "st-button novel-primary" %>
+      </div>
+    </div>
+  </details>
+<% end %>

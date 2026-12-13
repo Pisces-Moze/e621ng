@@ -15,9 +15,9 @@ RSpec.describe PostVotesController do
   # ---------------------------------------------------------------------------
 
   describe "POST /posts/:post_id/votes" do
-    it "returns 403 for anonymous" do
+    it "returns 401 for anonymous" do
       post post_votes_path(post_id: post_rec.id, format: :json), params: { score: 1 }
-      expect(response).to have_http_status(:forbidden)
+      expect(response).to have_http_status(:unauthorized)
     end
 
     it "returns 403 for a soft-banned member" do
@@ -37,6 +37,19 @@ RSpec.describe PostVotesController do
         body = response.parsed_body
         expect(body).to include("score", "up", "down", "our_score")
         expect(body["our_score"]).to eq(1)
+      end
+
+      it "adds the local vote to the upstream totals without modifying upstream scores" do
+        upstream_score = { "total" => 8, "up" => 10, "down" => -2 }
+        mirror = UpstreamMirrorPost.create!(upstream_id: 123, native_post: post_rec,
+                                            upstream_data: { score: upstream_score })
+
+        post post_votes_path(post_id: post_rec.id, format: :json), params: { score: 1 }
+
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body).to include("score" => 9, "up" => 11, "down" => -2, "our_score" => 1)
+        expect(post_rec.reload.score).to eq(1)
+        expect(mirror.reload.upstream_data.fetch("score")).to eq(upstream_score)
       end
 
       it "downvotes a post for a user at least 3 days old" do
@@ -99,9 +112,9 @@ RSpec.describe PostVotesController do
   # ---------------------------------------------------------------------------
 
   describe "DELETE /posts/:post_id/votes" do
-    it "returns 403 for anonymous" do
+    it "returns 401 for anonymous" do
       delete post_votes_path(post_id: post_rec.id, format: :json)
-      expect(response).to have_http_status(:forbidden)
+      expect(response).to have_http_status(:unauthorized)
     end
 
     context "as a member" do
@@ -137,9 +150,9 @@ RSpec.describe PostVotesController do
   # ---------------------------------------------------------------------------
 
   describe "GET /post_votes" do
-    it "returns 403 for anonymous" do
+    it "returns 401 for anonymous" do
       get index_post_votes_path(format: :json)
-      expect(response).to have_http_status(:forbidden)
+      expect(response).to have_http_status(:unauthorized)
     end
 
     it "returns 403 for a member" do
@@ -192,9 +205,9 @@ RSpec.describe PostVotesController do
   # ---------------------------------------------------------------------------
 
   describe "POST /post_votes/lock" do
-    it "returns 403 for anonymous" do
+    it "returns 401 for anonymous" do
       post lock_index_post_votes_path(format: :json), params: { ids: "" }
-      expect(response).to have_http_status(:forbidden)
+      expect(response).to have_http_status(:unauthorized)
     end
 
     it "returns 403 for a member" do
@@ -220,9 +233,9 @@ RSpec.describe PostVotesController do
   # ---------------------------------------------------------------------------
 
   describe "POST /post_votes/delete" do
-    it "returns 403 for anonymous" do
+    it "returns 401 for anonymous" do
       post delete_index_post_votes_path(format: :json), params: { ids: "" }
-      expect(response).to have_http_status(:forbidden)
+      expect(response).to have_http_status(:unauthorized)
     end
 
     it "returns 403 for a member" do

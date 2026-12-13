@@ -1,0 +1,43 @@
+<%
+  word_count = book.published_data.fetch("word_count", 0)
+  readers = (stats || {}).fetch(book.id, [0, 0, nil]).first.to_i
+  tag_pairs = book.tag_groups.flat_map { |category, names| names.map { |name| [name, category] } }.first(6)
+  is_new = book.published_at.present? && book.published_at > 7.days.ago
+  link_params = local_assigns[:link_params] || {}
+  actions = local_assigns[:actions]
+  note = local_assigns[:note]
+  book_path = novel_path(book, link_params)
+%>
+<article class="nvx-card">
+  <%= link_to book_path, class: "nvx-card-cover", tabindex: -1, aria: { hidden: true } do %>
+    <% if book.published_cover_id %>
+      <%= image_tag cover_novel_path(book), alt: "", loading: "lazy", width: 80, height: 112 %>
+    <% else %>
+      <span class="nvx-cover-ph"><%= book.title.first %></span>
+    <% end %>
+  <% end %>
+
+  <div class="nvx-card-body">
+    <div class="nvx-card-title-row">
+      <h3><%= link_to book.title, book_path %></h3>
+      <% if is_new %><span class="nvx-new">NEW</span><% end %>
+    </div>
+    <p class="nvx-card-meta">
+      <%= link_to book.author.pretty_name, user_path(book.author), class: "nvx-author" %>
+      <span>·</span><span><%= number_with_delimiter(word_count) %> 字</span>
+      <% if book.published_at %><span>·</span><span><%= book.published_at.strftime("%Y/%-m/%-d") %></span><% end %>
+    </p>
+    <% if tag_pairs.any? %>
+      <p class="nvx-card-tags">
+        <% tag_pairs.each do |name, category| %>
+          <%= link_to "##{name}", novels_path(tag: name, category: category), class: "nvx-tag #{novel_tag_category_class(category)}" %>
+        <% end %>
+      </p>
+    <% end %>
+    <p class="nvx-card-synopsis"><%= truncate(book.published_data.fetch("synopsis", ""), length: 96) %></p>
+    <div class="nvx-card-foot">
+      <span class="nvx-card-note"><%= note.presence || "阅读 #{number_with_delimiter(readers)}" %></span>
+      <% if actions.present? %><span class="nvx-card-actions"><%= actions %></span><% end %>
+    </div>
+  </div>
+</article>

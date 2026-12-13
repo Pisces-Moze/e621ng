@@ -36,6 +36,7 @@ export default class WikiProvider extends Provider<WikiItem> {
         label: wiki.title.replace(/_/g, " "),
 
         id: wiki.id,
+        public_id: wiki.public_id,
 
         category: wiki.category_id,
       }));
@@ -48,6 +49,7 @@ export default class WikiProvider extends Provider<WikiItem> {
 
 interface WikiAPIResponse {
   id: number;
+  public_id?: string;
   title: string;
   category_id: number;
 }

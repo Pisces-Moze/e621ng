@@ -77,6 +77,30 @@ RSpec.describe TermsOfUsesController do
     context "as a signed-in member" do
       before { sign_in_as member }
 
+      it "shows a revised announcement with both checkboxes and only records the current revision after consent" do
+        news = NewsUpdate.new(id: 3, message: "First site announcement")
+        allow(NewsUpdate).to receive(:recent).and_return(news)
+        cookies[:tos_accepted] = Setting.tos_version.to_s
+        get root_path
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('id="tos-form"', 'id="tos-age-checkbox"', 'id="tos-terms-checkbox"', news.message)
+
+        post accept_terms_of_use_path, params: { state: "accepted", age: "on", announcement: news.acknowledgement_key }
+        expect(cookies[:site_announcement_seen]).to be_nil
+
+        post accept_terms_of_use_path, params: valid_params.merge(announcement: news.acknowledgement_key)
+        expect(cookies[:site_announcement_seen]).to eq(news.acknowledgement_key)
+        get root_path
+        expect(response.body).not_to include('id="tos-form"')
+
+        previous_key = news.acknowledgement_key
+        news.message = "Edited site announcement"
+        post accept_terms_of_use_path, params: valid_params.merge(announcement: previous_key)
+        expect(cookies[:site_announcement_seen]).to eq(previous_key)
+        get root_path
+        expect(response.body).to include('id="tos-form"', news.message)
+      end
+
       it "sets the tos_accepted cookie and redirects" do
         post accept_terms_of_use_path, params: valid_params
         expect(response).to redirect_to(root_path)
@@ -119,9 +143,9 @@ RSpec.describe TermsOfUsesController do
     end
 
     context "as anonymous" do
-      it "redirects to the login page" do
+      it "rejects the unauthenticated POST" do
         post clear_cache_terms_of_use_path
-        expect(response).to redirect_to(new_session_path)
+        expect(response).to have_http_status(:unauthorized)
       end
     end
   end
@@ -160,9 +184,9 @@ RSpec.describe TermsOfUsesController do
     end
 
     context "as anonymous" do
-      it "redirects to the login page" do
+      it "rejects the unauthenticated POST" do
         post bump_version_terms_of_use_path
-        expect(response).to redirect_to(new_session_path)
+        expect(response).to have_http_status(:unauthorized)
       end
     end
   end

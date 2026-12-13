@@ -1,29 +1,162 @@
-<div id="c-staff-admin-dashboards">
-  <div id="a-show">
-    <h1>Admin Dashboard</h1>
+<% content_for(:page_title) { "管理面板" } %>
+<% content_for(:adm_actions) do %>
+  <%= link_to "站务公告", news_updates_path, class: "adm-btn" %>
+  <%= link_to "发布公告", new_news_update_path, class: "adm-btn" %>
+  <% if @section == "media" %>
+    <%= link_to "上游同步管理", staff_upstream_mirror_settings_path, class: "adm-btn adm-btn-primary" %>
+  <% else %>
+    <%= link_to "小说标签管理", novel_tags_path, class: "adm-btn" %>
+    <%= link_to "小说审核", staff_novel_reviews_path, class: "adm-btn adm-btn-primary" %>
+  <% end %>
+<% end %>
 
-    <div class="section">
-      <h2>Aliases</h2>
-      <%= render "tag_relationships/listing", tag_relations: @dashboard.tag_aliases %>
-    </div>
+<nav class="adm-dashboard-tabs" aria-label="看板分类">
+  <% { "media" => "图片与视频", "novels" => "小说" }.each do |key, label| %>
+    <%= link_to label, staff_admin_dashboard_path(section: key, account: @profile_query.presence),
+                aria: { current: ("page" if @section == key) } %>
+  <% end %>
+</nav>
 
-    <div class="section">
-      <h2>Implications</h2>
-      <%= render "tag_relationships/listing", tag_relations: @dashboard.tag_implications %>
-    </div>
-
-    <div class="section">
-      <h2>Bulk Update Requests</h2>
-      <%= render "bulk_update_requests/listing", bulk_update_requests: @dashboard.update_requests %>
-    </div>
-
-    <div class="section">
-      <h2>Forum Topics</h2>
-      <%= render "forum_topics/listing", forum_topics: @dashboard.forum_topics %>
+<% if @section == "novels" %>
+  <% impressions, clicks = NovelRecommendationImpression.recent_totals %>
+  <div class="adm-stats">
+    <% @dashboard.novel_totals.merge("推荐曝光（近 7 天）" => impressions, "推荐点击（近 7 天）" => clicks).each do |label, value| %>
+      <div class="adm-stat">
+        <div class="adm-stat-label"><%= label %></div>
+        <div class="adm-stat-value"><%= number_with_delimiter(value) %></div>
+      </div>
+    <% end %>
+    <div class="adm-stat">
+      <div class="adm-stat-label">推荐点击率（近 7 天）</div>
+      <div class="adm-stat-value"><%= impressions.positive? ? number_to_percentage(100.0 * clicks / impressions, precision: 1) : "—" %></div>
     </div>
   </div>
+  <div class="adm-chart-grid">
+    <%= render "bars", title: "小说标签引用数", rows: @dashboard.novel_tags %>
+    <%= render "bars", title: "小说评分分布", rows: @dashboard.novel_ratings %>
+  </div>
+<% else %>
+  <div class="adm-chart-grid">
+    <%= render "bars", title: "本站作品标签引用数", rows: @dashboard.media_tags %>
+    <%= render "disks", disks: @dashboard.disks %>
+  </div>
+<% end %>
+
+<section class="adm-card">
+  <header class="adm-card-head"><h2>用户画像</h2></header>
+  <div class="adm-card-body">
+    <%= form_with url: staff_admin_dashboard_path, method: :get, class: "adm-profile-query" do %>
+      <%= hidden_field_tag :section, @section %>
+      <%= label_tag :account, "本站用户名" %>
+      <%= search_field_tag :account, @profile_query, placeholder: CurrentUser.user.name, maxlength: 100 %>
+      <%= submit_tag "查看权重" %>
+    <% end %>
+    <% if @profile_user %>
+      <p class="adm-hint"><%= link_to @profile_user.pretty_name, user_path(@profile_user) %> · 正值表示偏好，负值表示降低推荐</p>
+      <div class="adm-chart-grid">
+        <% @dashboard.profile_charts(@profile_user, @section).each do |title, rows| %>
+          <%= render "bars", title: title, rows: rows, signed: true %>
+        <% end %>
+      </div>
+    <% else %>
+      <p class="adm-empty">未找到该本站账号。</p>
+    <% end %>
+  </div>
+</section>
+
+<% if @section == "media" %>
+<%
+  queues = [
+    {
+      key: "aliases",
+      title: "标签别名",
+      description: "待审的本站别名申请，可投票、批准或驳回。上游别名的审核状态会自动同步。",
+      count: @dashboard.tag_aliases.size,
+      all_path: tag_aliases_path,
+      partial: "tag_relationships/listing",
+      locals: { tag_relations: @dashboard.tag_aliases },
+    },
+    {
+      key: "implications",
+      title: "标签蕴含",
+      description: "待审的蕴含申请，处理方式与别名一致。",
+      count: @dashboard.tag_implications.size,
+      all_path: tag_implications_path,
+      partial: "tag_relationships/listing",
+      locals: { tag_relations: @dashboard.tag_implications },
+    },
+    {
+      key: "burs",
+      title: "批量更新请求",
+      description: "BUR 队列，脚本预览与投票都在原有页面完成。",
+      count: @dashboard.update_requests.size,
+      all_path: bulk_update_requests_path,
+      partial: "bulk_update_requests/listing",
+      locals: { bulk_update_requests: @dashboard.update_requests },
+    },
+    {
+      key: "forum",
+      title: "待处理的论坛主题",
+      description: "站务分类下的最近主题。",
+      count: @dashboard.forum_topics.size,
+      all_path: forum_topics_path,
+      partial: "forum_topics/listing",
+      locals: { forum_topics: @dashboard.forum_topics },
+    },
+  ]
+%>
+
+<div class="adm-stats">
+  <% queues.each do |queue| %>
+    <div class="adm-stat">
+      <div class="adm-stat-label"><%= queue[:title] %></div>
+      <div class="adm-stat-value"><%= number_with_delimiter(queue[:count]) %></div>
+      <div class="adm-stat-sub">待处理</div>
+    </div>
+  <% end %>
 </div>
 
-<% content_for(:page_title) do %>
-  Admin Dashboard
+<% queues.each do |queue| %>
+  <section class="adm-card" id="adm-queue-<%= queue[:key] %>">
+    <header class="adm-card-head">
+      <h2><%= queue[:title] %></h2>
+      <span class="adm-badge<%= " is-warn" if queue[:count].positive? %>"><%= number_with_delimiter(queue[:count]) %> 条待处理</span>
+      <span class="adm-card-meta"><%= link_to "查看全部", queue[:all_path] %></span>
+    </header>
+
+    <div class="adm-card-body">
+      <p class="adm-hint" style="margin-top: 0"><%= queue[:description] %></p>
+
+      <% if queue[:count].zero? %>
+        <div class="adm-empty">当前没有待处理项。</div>
+      <% else %>
+        <div class="adm-table-wrap">
+          <%= render partial: queue[:partial], locals: queue[:locals] %>
+        </div>
+      <% end %>
+    </div>
+  </section>
+<% end %>
+
+<section class="adm-card">
+  <header class="adm-card-head">
+    <h2>常用入口</h2>
+    <span class="adm-card-meta">跳转到原有站务页面</span>
+  </header>
+  <div class="adm-card-body">
+    <div class="adm-stats">
+      <% [
+           ["上游同步管理", staff_upstream_mirror_settings_path, "账号、速率、缓存盘与空闲缓存策略"],
+           ["工单", tickets_path, "举报与申诉处理"],
+           ["封禁记录", bans_path, "封禁、解封与登录限制"],
+           ["管理日志", mod_actions_path, "全部管理操作记录"],
+         ].each do |label, path, description| %>
+        <a class="adm-stat" href="<%= path %>">
+          <div class="adm-stat-label"><%= label %></div>
+          <div class="adm-stat-sub" style="margin-top: .3rem"><%= description %></div>
+        </a>
+      <% end %>
+    </div>
+  </div>
+</section>
 <% end %>

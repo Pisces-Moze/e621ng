@@ -1,0 +1,35 @@
+<% seq = @recommendation_sequence %>
+<div class="nav-block search-seq-nav recommendation-seq-nav">
+  <ul>
+    <li class="active">
+      <% if seq[:prev_id] %>
+        <%= link_to catalog_post_path(seq[:prev_id], rec_list: seq[:token], from_recommendation: seq[:prev_token]), rel: "prev nofollow", class: "nav-link prev" do %>
+          <%= svg_icon(:chevron_left, width: 16, height: 16) %>
+          <span>上一张</span>
+        <% end %>
+      <% else %>
+        <span class="nav-link prev disabled" aria-disabled="true">
+          <%= svg_icon(:chevron_left, width: 16, height: 16) %>
+          <span>上一张</span>
+        </span>
+      <% end %>
+
+      <span class="nav-name"> 
+        <%= link_to "推荐: #{seq[:position]} / #{seq[:total]}",
+                    recommendations_path(list: seq[:token], page: seq[:page]) %>
+      </span>
+
+      <% if seq[:next_id] %>
+        <%= link_to catalog_post_path(seq[:next_id], rec_list: seq[:token], from_recommendation: seq[:next_token]), rel: "next nofollow", class: "nav-link next" do %>
+          <span>下一张</span>
+          <%= svg_icon(:chevron_right, width: 16, height: 16) %>
+        <% end %>
+      <% else %>
+        <span class="nav-link next disabled" aria-disabled="true">
+          <span>下一张</span>
+          <%= svg_icon(:chevron_right, width: 16, height: 16) %>
+        </span>
+      <% end %>
+    </li>
+  </ul>
+</div>

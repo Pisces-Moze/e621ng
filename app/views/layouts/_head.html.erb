@@ -36,6 +36,7 @@
 <%= auto_discovery_link_tag :atom, posts_path(format: "atom", tags: params[:tags].is_a?(String) ? params[:tags] : nil) %>
 
 <%= vite_stylesheet_tag "styles" %>
+<%= stylesheet_link_tag "/custom-overrides.css", media: "screen" %>
 <%= vite_javascript_tag "application.ts", nonce: content_security_policy_nonce, defer: false %>
 <%= vite_script_for_controller %>
 <%= vite_script_for_controller_and_action %>
@@ -74,4 +75,6 @@
 </noscript>
 
 <%= raw Danbooru.config.custom_html_header_content %>
+<%# 镜像徽标样式：缩略图组件在多个页面使用，这里全局引入（1.4KB，选择器均以 .mirror 命名空间隔离） %>
+<%= stylesheet_link_tag "/upstream-mirror.css", media: "screen" if UpstreamMirror::Client.enabled? %>
 <%= yield :html_header %>

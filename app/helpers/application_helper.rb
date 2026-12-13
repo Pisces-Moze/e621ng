@@ -10,6 +10,10 @@ module ApplicationHelper
     CurrentSite.cache_keys.each { |site| Cache.delete(tos_cache_key(site)) }
   end
 
+  def recommendation_entry_path(path)
+    CurrentUser.user.is_logged_in? ? path : new_session_path(url: path)
+  end
+
   def disable_mobile_mode?
     if CurrentUser.user.blank? || CurrentUser.user.is_logged_out?
       return cookies[:nmm].present?
@@ -156,11 +160,12 @@ module ApplicationHelper
     action_param = params[:action].parameterize.dasherize
 
     {
-      lang: "en",
+      lang: I18n.locale.to_s,
       class: "c-#{controller_param} a-#{action_param} #{'resp' unless disable_mobile_mode?}",
       data: {
         controller: controller_param,
         action: action_param,
+        ui_locale: I18n.locale.to_s,
         **data_attributes_for(user, "user", attributes),
       },
     }
@@ -186,7 +191,7 @@ module ApplicationHelper
   def tos_content
     Cache.fetch(ApplicationHelper.tos_cache_key, expires_in: 1.day) do
       wiki = WikiPage.titled("e621:terms_of_service")
-      return "Terms of use not found." if wiki.nil?
+      return "本站暂未提供使用条款。" if wiki.nil?
       processed_body = replace_cross_domain_links(wiki.body)
       format_text(processed_body, allow_color: true)
     end

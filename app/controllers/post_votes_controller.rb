@@ -36,7 +36,8 @@ class PostVotesController < ApplicationController
     if @post_vote == :need_unvote && !params[:no_unvote].to_s.truthy?
       VoteManager.unvote!(post: @post, user: CurrentUser.user)
     end
-    render json: { score: @post.score, up: @post.up_score, down: @post.down_score, our_score: @post_vote == :need_unvote ? 0 : @post_vote.score }
+    render json: { score: @post.display_score, up: @post.display_up_score, down: @post.display_down_score,
+                   our_score: @post_vote == :need_unvote ? 0 : @post_vote.score }
   rescue UserVote::Error, ActiveRecord::RecordInvalid => e
     render_expected_error(422, e)
   end

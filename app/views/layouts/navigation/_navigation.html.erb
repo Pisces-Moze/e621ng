@@ -4,21 +4,25 @@
   notif_stale = (true if notif_badge && !notif_badge[:fresh])
 %>
 
-<nav class="navigation" role="navigation">
+<%# 全新顶栏导航：brand + 主菜单 + 账户/通知 + 工具（主题/设置）。
+    保留所有原 id/class（nav-toggle、nav-controls-*、nav-*、data-notif-*），
+    供 Navigation.ts / SavedSearchBadge.ts / 主题切换等既有 JS 继续定位。 %>
+<nav class="navigation" role="navigation" aria-label="主导航">
   <menu class="nav-logo">
-    <a href="/" class="nav-logo-link" aria-label="Home Page"></a>
+    <a href="/" class="nav-logo-link" aria-label="首页"></a>
+    <span class="nav-brand-tagline" aria-hidden="true"><%= Danbooru.config.app_name %></span>
   </menu>
 
-  <menu class="nav-primary desktop">
+  <menu class="nav-primary desktop" id="nav-primary-menu" aria-label="浏览与社区">
     <%= render "layouts/navigation/main_links" %>
   </menu>
 
-  <menu class="nav-secondary desktop <%= "empty" unless content_for(:secondary_links) %>">
+  <menu class="nav-secondary desktop <%= "empty" unless content_for(:secondary_links) %>" id="nav-secondary-menu" aria-label="当前区域">
     <%= yield :secondary_links %>
   </menu>
 
-  <menu class="nav-controls desktop">
-    <a role="button" id="nav-toggle" class="nav-controls-toggle" aria-label="Toggle Navigation">
+  <menu class="nav-controls desktop" aria-label="账户与快捷操作">
+    <a role="button" id="nav-toggle" class="nav-controls-toggle" tabindex="0" aria-expanded="false" aria-controls="nav-primary-menu nav-secondary-menu" aria-label="展开或收起导航">
       <span>
         <%= svg_icon(:hamburger, class: "off") %>
         <%= svg_icon(:times, class: "on") %>
@@ -27,12 +31,8 @@
 
     <% if CurrentUser.user.is_logged_out? %>
       <a href="<%= safe_new_session_path %>" class="simple-avatar nav-controls-profile auth-login-link">
-        <span class="avatar-name">
-          Sign In
-        </span>
-        <span class="avatar-image">
-          <%= svg_icon(:log_in) %>
-        </span>
+        <span class="avatar-name">登录</span>
+        <span class="avatar-image"><%= svg_icon(:log_in) %></span>
       </a>
     <% else %>
       <%= render "/layouts/navigation/avatar_menu" %>
@@ -42,7 +42,7 @@
       <a
         href="<%= visit_tag_subscriptions_path %>"
         class="nav-controls-notifications"
-        aria-label="Notifications"
+        aria-label="通知"
       >
         <%= tag.span(data: { notif_count: notif_count, notif_stale: notif_stale }) do %>
           <%= svg_icon(:bell) %>
@@ -51,17 +51,17 @@
     <% end %>
   </menu>
 
-  <menu class="nav-tools desktop <%= CurrentUser.user.is_logged_out? ? "anonymous" : "" %>">
+  <menu class="nav-tools desktop <%= CurrentUser.user.is_logged_out? ? "anonymous" : "" %>" aria-label="工具">
     <% if CurrentUser.user.is_logged_in? && CurrentUser.user.has_tracked_saved_searches? %>
-      <%= decorated_nav_link_to("Notifications", :bell, visit_tag_subscriptions_path, class: "nav-tools-notifications", title: "Notifications", aria: { label: "Notifications" }, data: { notif_count: notif_count, notif_stale: notif_stale }) %>
+      <%= decorated_nav_link_to("Notifications", :bell, visit_tag_subscriptions_path, class: "nav-tools-notifications", title: "通知", aria: { label: "通知" }, data: { notif_count: notif_count, notif_stale: notif_stale }) %>
     <% end %>
-    <%= decorated_nav_link_to("Themes", :swatch, theme_path, class: "nav-tools-themes", title: "Site Themes", aria: { label: "Themes" }) %>
+    <%= decorated_nav_link_to("Themes", :swatch, theme_path, class: "nav-tools-themes", title: "站点主题", aria: { label: "主题" }) %>
     <% unless CurrentUser.user.is_logged_out? %>
-      <%= decorated_nav_link_to("Settings", :settings, settings_users_path, class: "nav-tools-settings", title: "User Settings", aria: { label: "Settings" }) %>
+      <%= decorated_nav_link_to("Settings", :settings, settings_users_path, class: "nav-tools-settings", title: "账号设置", aria: { label: "设置" }) %>
     <% end %>
   </menu>
 
-  <menu class="nav-help desktop <%= CurrentUser.user.is_logged_out? ? "anonymous" : "" %>">
+  <menu class="nav-help desktop <%= CurrentUser.user.is_logged_out? ? "anonymous" : "" %>" aria-label="帮助与站点地图">
     <%= nav_link_to("Wiki", wiki_pages_path(title: "help:home"), class: "nav-help-wiki") %>
     <%= nav_link_to("Help", help_pages_path, class: "nav-help-help") %>
     <% unless CurrentUser.user.is_logged_out? %>
@@ -69,5 +69,4 @@
     <% end %>
     <%= nav_link_to("More", site_map_path, class: "nav-help-map") %>
   </menu>
-
 </nav>

@@ -2,9 +2,11 @@
 <div id="c-blips">
   <div id="a-index">
     <div id="blip-list">
-      <%= render "search" %>
-
-      <%= render partial: "application/blacklist_inline" %>
+      <header class="directory-heading">
+        <h1>动态</h1>
+        <%= render "search" %>
+        <%= render partial: "application/blacklist_inline" %>
+      </header>
       <% if @blips.empty? %>
         <h4>No blips</h4>
       <% else %>

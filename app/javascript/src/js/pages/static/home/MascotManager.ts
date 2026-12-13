@@ -121,10 +121,11 @@ export default class MascotManager {
 
     if (mascot.artist_name && mascot.artist_url) {
       const safeUrl = /^https?:\/\//i.test(mascot.artist_url) ? mascot.artist_url : "#";
-      mascotArtist.textContent = "Mascot by ";
+      mascotArtist.textContent = "";
 
       const artistLink = document.createElement("a");
       artistLink.textContent = mascot.artist_name;
+      artistLink.setAttribute("aria-label", "吉祥物作者 " + mascot.artist_name);
       artistLink.href = safeUrl;
       artistLink.target = "_blank";
       artistLink.rel = "noopener noreferrer";

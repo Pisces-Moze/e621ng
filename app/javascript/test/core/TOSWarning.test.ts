@@ -114,6 +114,18 @@ describe("TOSWarning", () => {
     });
   });
 
+  it("submits an announcement acknowledgement to the server after both checks", async () => {
+    render();
+    el("tos-form").dataset.announcement = "3-revision";
+    await load();
+
+    toggle(age());
+    expect(submit().defaultPrevented).toBe(true);
+    toggle(terms());
+    expect(submit().defaultPrevented).toBe(false);
+    expect(document.cookie).not.toContain("tos_accepted");
+  });
+
   describe("focus handoff", () => {
     it("moves focus to the terms checkbox after the first age change only", async () => {
       render();

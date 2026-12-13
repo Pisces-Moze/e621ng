@@ -1,8 +1,10 @@
 import ModuleRegistry from "@/utility/ModuleRegistry";
 import Logger from "@/utility/Logger";
 import Performance from "@/utility/Performance";
+import { installZhCN } from "@/locale/zh-CN";
 
 $(() => {
+  installZhCN();
   const perf = Performance;
   perf.mark("end");
 

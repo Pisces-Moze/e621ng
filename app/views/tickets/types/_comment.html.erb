@@ -1,7 +1,7 @@
 <% if (comment = @ticket.content) %>
   <div class="ticket-display-section ticket-display-content-header">
     <%= link_to "Comment ##{comment.id}", comment_path(comment) %>
-    on <%= link_to "post ##{comment.post_id}", post_path(comment.post_id) %>
+    on <%= link_to "post ##{comment.post_id}", catalog_post_path(comment.post_id) %>
     by <%= link_to_user comment.creator %>,
     <%= render "tickets/partials/content_age", content: comment %>
     <% if comment.is_hidden? %><span class="ticket-display-marker">hidden</span><% end %>

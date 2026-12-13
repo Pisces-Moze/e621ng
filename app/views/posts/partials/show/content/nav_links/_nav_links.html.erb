@@ -1,5 +1,7 @@
 <% content_for(:nav_links_section) do %>
-  <% if post.presenter.has_sequential_navigation?(params) %>
+  <% if @recommendation_sequence.present? %>
+    <%= render "posts/partials/show/content/nav_links/recommendation_seq", post: post %>
+  <% elsif post.presenter.has_sequential_navigation?(params) %>
     <%= render "posts/partials/show/content/nav_links/search_seq", post: post %>
   <% end %>
 

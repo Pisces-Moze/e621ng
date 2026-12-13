@@ -2,12 +2,18 @@
   <div id="a-show">
     <%= render "sidebar", help_pages: HelpPage.help_index, help: @help, params: params %>
     <section id="content">
-      <div style="margin-bottom: 1em;">
-        <h1><%= "Help: #{@help.pretty_title}" %></h1>
+      <article class="directory-article">
+        <header class="directory-heading">
+          <h1>帮助：<%= @help.pretty_title %></h1>
+        </header>
         <div class="dtext-container">
-          <%= format_text(WikiPage.find_by(title: @help.wiki_page).body, allow_color: true) %>
+          <% if (wiki = WikiPage.find_by(title: @help.wiki_page)) %>
+            <%= format_text(wiki.body, allow_color: true) %>
+          <% else %>
+            <p>这个帮助条目暂时没有正文。</p>
+          <% end %>
         </div>
-      </div>
+      </article>
     </section>
   </div>
 </div>
@@ -15,5 +21,5 @@
 <%= render partial: "secondary_links" %>
 
 <% content_for(:page_title) do %>
-  Help: <%= @help.pretty_title %>
+  帮助：<%= @help.pretty_title %>
 <% end %>

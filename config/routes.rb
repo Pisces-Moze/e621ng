@@ -24,6 +24,13 @@ Rails.application.routes.draw do
                          to: redirect { |_params, req| Rails.application.routes.url_helpers.confirm_password_session_path(url: req.fullpath) }
 
   namespace :staff do
+    resources :novel_reviews, only: %i[index show update] do
+      get :cover, on: :member
+    end
+    resources :deleted_novels, only: %i[index update]
+    resources :site_invitations, only: %i[index create destroy] do
+      patch :update_validity, on: :collection
+    end
     # Staff wikis and files
     resources :files, only: %i[index show new create edit update destroy]
     resources :wikis do
@@ -70,6 +77,12 @@ Rails.application.routes.draw do
       resources :dmails, only: %i[index show]
     end
     resource :admin_dashboard, only: %i[show], controller: "admin_dashboards"
+    resource :upstream_mirror_settings, only: %i[show update] do
+      post :sync, on: :member
+      patch :cache_policy, on: :member
+      patch :sync_controls, on: :member
+      patch :cache_storage, on: :member
+    end
     resources :discord_reports, only: %i[index]
     resources :exceptions, only: %i[index show]
     resource :reowner, controller: "reowner", only: %i[new create]
@@ -132,6 +145,54 @@ Rails.application.routes.draw do
 
   resources :edit_histories
   resources :popular, only: %i[index]
+  resources :recommendations, only: :index
+  get "users/:id/avatar-image", to: "upstream_avatars#show", as: :upstream_avatar
+  get "p6+", to: "p6#index", as: :p6
+  get "p6-feed", to: "p6#index", as: :p6_feed, defaults: { format: :json }
+  get "p6-feed/profiles/:id/connections", to: "p6#connections", defaults: { format: :json }
+  get "p6-feed/profiles/:id/recommendations", to: "p6#author_recommendations", defaults: { format: :json }
+  get "p6-feed/profiles/:id", to: "p6#profile", as: :p6_profile, defaults: { format: :json }
+  get "p6-feed/:id/annotations", to: "p6#annotations", as: :p6_annotations, defaults: { format: :json }
+  get "p6-feed/:id/comments", to: "p6#comments", as: :p6_comments
+  get "p6-feed/:id/state", to: "p6#interaction_state", as: :p6_interaction_state, defaults: { format: :json }
+  post "p6-feed/:id/visit", to: "p6#visit", as: :p6_visit
+  put "p6-feed/:id/follow", to: "p6#follow", as: :p6_follow
+  get "p6/u/:id", to: "p6#author", as: :p6_author
+  get "p6/v/:id", to: "p6#video", as: :p6_video
+  get "p6/search", to: "p6#search", as: :p6_search
+  get "p6/inbox", to: "p6_inbox#index", as: :p6_inbox, defaults: { format: :json }
+  get "p6/inbox/count", to: "p6_inbox#count", defaults: { format: :json }
+  get "p6/inbox/:id", to: "p6_inbox#show", as: :p6_inbox_message, defaults: { format: :json }
+  put "p6/inbox/:id/read", to: "p6_inbox#read", as: :p6_inbox_read, defaults: { format: :json }
+  post "p6-feed/:id/watch", to: "p6#watch_video", as: :p6_watch_video
+  get "p6/messages", to: "p6#messages", as: :p6_messages
+  get "p6/me", to: "p6#me", as: :p6_me
+  put "p6/u/:id/follow", to: "p6#follow_author", as: :p6_author_follow
+  post "recommendations/dwell", to: "recommendations#dwell", as: :recommendation_dwell
+  resources :novel_tags, only: %i[index edit update]
+  resources :novels, only: %i[index show create edit update destroy] do
+    collection do
+      get :mine
+      get :writer_zone
+      get :recommendations
+      get :favorites
+      get :shelf
+    end
+    member do
+      get :cover
+      get :draft_cover
+      get "read/:chapter", action: :read, as: :read
+      put :rate
+      post :approve
+      post :autosave_beacon
+      post :preview
+      put :reaction, to: "novel_interactions#reaction"
+      put :favorite, to: "novel_interactions#favorite"
+      delete :favorite, to: "novel_interactions#favorite"
+      post :comments, to: "novel_interactions#create_comment"
+      delete "comments/:comment_id", to: "novel_interactions#delete_comment", as: :comment
+    end
+  end
   resources :search_trends, only: %i[index] do
     collection do
       get :rising
@@ -284,6 +345,7 @@ Rails.application.routes.draw do
   end
   resources :forum_categories
   resources :forums, only: %i[index show]
+  get "help/local-guide", to: "help#guide", as: :local_help_guide
   resources :help_pages, controller: "help", path: "help" do
     collection do
       get :list
@@ -369,6 +431,21 @@ Rails.application.routes.draw do
         get "", to: redirect { |params, req| "/iqdb_queries#{req.format.json? ? '.json' : ''}?post_id=#{params[:id]}" }
       end
     end
+  end
+  direct :catalog_post do |record, options|
+    options ||= {}
+    if record.is_a?(Hash)
+      options = record.merge(options)
+      record = options.delete(:id)
+    end
+    key = if options[:format].to_s == "json"
+            record.is_a?(Post) ? record.id : record
+          elsif record.is_a?(Post)
+            record.catalog_key
+          else
+            Post.internal_catalog_key(record)
+          end
+    route_for(:post, key, options)
   end
   resources :post_votes, only: %i[index], as: :index_post_votes do
     collection do
@@ -666,6 +743,7 @@ Rails.application.routes.draw do
   # Load balancer health checks
   get "status" => "rails/health#show", as: :rails_health_check
   get "health" => "health#index", as: :health_check
+  get "/internal/site-file-access", to: "site_file_access#show", format: false
 
   # Path before [#2116](https://github.com/e621ng/e621ng/pull/2116)
   get "/db_export", to: redirect("/db_exports")
@@ -682,6 +760,14 @@ Rails.application.routes.draw do
   get "/security", to: redirect("/staff/security")
   get "/security/dashboard", to: redirect("/staff/security")
   get "/security/*path", to: redirect("/staff/%{path}")
+
+  get "posts/:id/media/:kind", to: "upstream_mirror#media", as: :upstream_mirror_media,
+                              constraints: { id: /\d+/, kind: /original|preview|sample|sample_webp/ }
+  get "staff/upstream_catalog", to: "upstream_mirror#index", as: :upstream_mirror, defaults: { restricted: "1" }
+  get "staff/upstream_catalog/:id", to: "upstream_mirror#show", as: :upstream_mirror_post,
+                                    constraints: { id: /\d+/ }, defaults: { restricted: "1" }
+  get "staff/upstream_catalog/:id/media/:kind", to: "upstream_mirror#media", as: :staff_upstream_mirror_media,
+                                               constraints: { id: /\d+/, kind: /original|preview/ }, defaults: { restricted: "1" }
 
   root to: "static#home"
 

@@ -9,7 +9,7 @@
 
 <div class="post-sidebar-info post-sidebar-grid">
   <div class="post-sidebar-label">ID</div>
-  <div class="post-sidebar-value selectable"><%= post.id %></div>
+  <div class="post-sidebar-value selectable"><%= post.catalog_number %></div>
 
   <div class="post-sidebar-label">MD5</div>
   <div class="post-sidebar-value selectable no-overflow"><%= post.md5 %></div>
@@ -42,6 +42,9 @@
     <% end %>
 
     <%= post.is_status_locked? ? svg_icon(:lock, class: "lock", title: "Status locked") : "" %>
+    <% if (mirror = post.upstream_mirror_post) && mirror.upstream_state != "available" %>
+      <span class="selectable"><%= mirror.upstream_state == "deleted" ? "上游已删除" : "上游作品不可用" %></span>
+    <% end %>
   </div>
 
 
@@ -74,10 +77,25 @@
 
 <ul class="post-sidebar-info">
   <li>
-    Posted: <%= link_to time_ago_in_words_tagged(post.created_at), posts_path(tags: "date:#{post.created_at.to_date}"), rel: "nofollow" %>
-    <meta itemprop="uploadDate" content="<%= post.created_at.iso8601 %>">
+    上传时间
+    <% if (uploaded_at = post.display_uploaded_at) %>
+      <%= link_to time_ago_in_words_tagged(uploaded_at), posts_path(tags: "date:#{uploaded_at.to_date}"), rel: "nofollow" %>
+      <meta itemprop="uploadDate" content="<%= uploaded_at.iso8601 %>">
+    <% else %>
+      待同步
+    <% end %>
   </li>
-  <% if CurrentUser.is_staff? || post.uploader_linked_artists.any? %>
+  <% if (upstream = post.upstream_mirror_post) && upstream.uploader_id.present? %>
+    <li>
+      上传者
+      <% if post.uploader.upstream_id == upstream.uploader_id %>
+        <%= link_to_user(post.uploader) %>
+      <% else %>
+        <%= link_to upstream.uploader_name.presence || "##{upstream.uploader_id}",
+                    "https://e621.net/users/#{upstream.uploader_id}", rel: "noreferrer" %>
+      <% end %>
+    </li>
+  <% elsif CurrentUser.is_staff? || post.uploader_linked_artists.any? %>
     <li>
       Uploader: <%= link_to_user(post.uploader) %> <%= render(UserFeedbackComponent.new(user: post.uploader, style: :inline)) if CurrentUser.is_staff? %>
       <% if post.uploader_linked_artists.any? %>

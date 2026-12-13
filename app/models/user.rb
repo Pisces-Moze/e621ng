@@ -242,6 +242,8 @@ class User < ApplicationRecord
     end
 
     def pretty_name
+      return upstream_name.presence || "e621 ##{upstream_id}" if upstream_id
+
       name.gsub(/([^_])_+(?=[^_])/, "\\1 \\2")
     end
 
@@ -329,6 +331,8 @@ class User < ApplicationRecord
     module ClassMethods
       def authenticate(name, pass)
         user = find_by_name(name)
+        return if user&.upstream_id
+
         if user&.password_hash.present? && Pbkdf2.validate_password(pass, user.password_hash)
           user.upgrade_password(pass)
           user
@@ -345,7 +349,7 @@ class User < ApplicationRecord
 
         # The find_by(name: name) will not use an index correctly
         user = find_by_name(name)
-        return nil if user.nil?
+        return nil if user.nil? || user.upstream_id
 
         key = user.api_keys.active.find_by(key: api_key)
         return nil if key.nil?
@@ -1050,21 +1054,72 @@ class User < ApplicationRecord
     end
   end
 
+  def self.preload_shadow_activity(users)
+    shadows = users.select(&:upstream_id)
+    return if shadows.empty?
+
+    counts = shadow_activity_counts(shadows.map(&:id))
+    shadows.each { |user| user.shadow_activity = counts.fetch(user.id) }
+  end
+
+  def self.shadow_activity_counts(ids)
+    counts = ids.index_with { {} }
+    Post.where(uploader_id: ids).group(:uploader_id, :is_deleted).count.each do |(id, deleted), total|
+      counts[id][:uploads] = counts[id].fetch(:uploads, 0) + total
+      counts[id][:deleted] = total if deleted
+    end
+    {
+      notes: Note.active, comments: Comment.where(is_hidden: false),
+      forum_posts: ForumPost.where(is_hidden: false), blips: Blip.where(is_deleted: false),
+    }.each do |key, scope|
+      scope.where(creator_id: ids).group(:creator_id).count.each { |id, total| counts[id][key] = total }
+    end
+    local_ids = where(id: ids).pluck(:upstream_id, :id).to_h.transform_keys(&:to_s)
+    updater = UpstreamCommunityEntry::VERSION_UPDATER
+    UpstreamCommunityEntry::VERSION_ARCHIVES.each_key do |kind|
+      archive = UpstreamCommunityEntry.version_archive(kind)
+      archive.where("#{updater} IN (?)", local_ids.keys).group(Arel.sql(updater)).count.each do |upstream_id, total|
+        counts[local_ids.fetch(upstream_id)][kind] = total
+      end
+    end
+    counts
+  end
+
   module CountMethods
     def wiki_page_version_count
+      return shadow_activity.fetch("wiki_page_versions", 0) if upstream_id
+
       user_status&.wiki_edit_count || 0
     end
 
     def post_update_count
+      return shadow_activity.fetch("post_versions", 0) if upstream_id
+
       user_status&.post_update_count || 0
     end
 
     def post_upload_count
+      return shadow_activity.fetch(:uploads, 0) if upstream_id
+
       user_status&.post_count || 0
     end
 
     def post_deleted_count
+      return shadow_activity.fetch(:deleted, 0) if upstream_id
+
       user_status&.post_deleted_count || 0
+    end
+
+    def directory_note_count
+      upstream_id ? shadow_activity.fetch(:notes, 0) : note_version_count
+    end
+
+    def shadow_activity
+      @shadow_activity ||= self.class.shadow_activity_counts([id]).fetch(id)
+    end
+
+    def shadow_activity=(counts)
+      @shadow_activity = counts
     end
 
     def note_version_count
@@ -1084,6 +1139,8 @@ class User < ApplicationRecord
     end
 
     def forum_post_count
+      return shadow_activity.fetch(:forum_posts, 0) if upstream_id
+
       user_status&.forum_post_count || 0
     end
 
@@ -1092,10 +1149,14 @@ class User < ApplicationRecord
     end
 
     def comment_count
+      return shadow_activity.fetch(:comments, 0) if upstream_id
+
       user_status&.comment_count || 0
     end
 
     def blip_count
+      return shadow_activity.fetch(:blips, 0) if upstream_id
+
       user_status&.blip_count || 0
     end
 
@@ -1219,7 +1280,8 @@ class User < ApplicationRecord
       end
 
       if params[:name_matches].present?
-        q = q.where_ilike(:name, normalize_name(params[:name_matches]))
+        name = normalize_name(params[:name_matches])
+        q = q.where_ilike(:name, name).or(q.where_ilike(:upstream_name, name))
       end
 
       if params[:min_level].present?
@@ -1268,34 +1330,48 @@ class User < ApplicationRecord
         end
       end
 
-      # Check if the join is necessary
       if params[:order].present? && %w[post_upload_count note_count post_update_count upload_karma].include?(params[:order])
-        q = q.joins(:user_status)
+        q = q.joins("LEFT JOIN user_statuses AS directory_status ON directory_status.user_id = users.id")
       end
 
       case params[:order]
       when "name"
         q = q.order("name")
       when "post_upload_count"
-        q = q.order("user_statuses.post_count desc")
+        q = order_directory_activity(q, Post.all, :uploader_id, :post_count)
       when "note_count"
-        q = q.order("user_statuses.note_count desc")
+        q = order_directory_activity(q, Note.active, :creator_id, :note_count)
       when "post_update_count"
-        q = q.order("user_statuses.post_update_count desc")
+        updater = UpstreamCommunityEntry::VERSION_UPDATER
+        counts = UpstreamCommunityEntry.version_archive("post_versions").group(Arel.sql(updater))
+                                       .select(Arel.sql("#{updater} AS upstream_user_id, COUNT(*) AS total"))
+        q = q.joins("LEFT JOIN (#{counts.to_sql}) AS archive_counts ON archive_counts.upstream_user_id = users.upstream_id::text")
+             .order(Arel.sql("COALESCE(archive_counts.total, directory_status.post_update_count, 0) DESC"), id: :desc)
       when "upload_karma"
-        q = q.order("user_statuses.upload_karma desc")
+        q = q.order(Arel.sql("COALESCE(directory_status.upload_karma, 0) DESC"), id: :desc)
       else
         q = q.apply_basic_order(params)
       end
 
       q
     end
+
+    def order_directory_activity(users, activity, owner, status_counter)
+      shadow_ids = users.where.not(upstream_id: nil).reselect(:id)
+      counts = activity.where(owner => shadow_ids).group(owner).select(owner, "COUNT(*) AS total")
+      users.joins("LEFT JOIN (#{counts.to_sql}) AS shadow_counts ON shadow_counts.#{owner} = users.id")
+           .order(Arel.sql("COALESCE(shadow_counts.total, directory_status.#{status_counter}, 0) DESC"), id: :desc)
+    end
   end
 
   concerning :SockPuppetMethods do
     def validate_sock_puppets
-      if User.where(last_ip_addr: CurrentUser.ip_addr).where("created_at > ?", 1.day.ago).exists?
-        errors.add(:last_ip_addr, "was used recently for another account and cannot be reused for another day")
+      ip = signup_ip_addr || CurrentUser.ip_addr
+      return if ip.blank? || upstream_id.present?
+
+      recent = User.where("created_at > ?", 1.day.ago)
+      if recent.where(signup_ip_addr: ip).or(recent.where(signup_ip_addr: nil, last_ip_addr: ip)).exists?
+        errors.add(:last_ip_addr, "同一 IP 每 24 小时只能注册一个账号。")
       end
     end
   end

@@ -93,7 +93,7 @@ describe("LStorage", () => {
     const LStorage = await freshStorage();
     expect(LStorage.Site.NewsID).toBe(0);
     expect(LStorage.Site.Events).toBe(true);
-    expect(LStorage.Theme.Main).toBe("hexagon");
+    expect(LStorage.Theme.Main).toBe("modern");
     expect(LStorage.Posts.WikiExcerpt).toBe(1);
     expect(LStorage.Posts.Size).toBe("m");
   });

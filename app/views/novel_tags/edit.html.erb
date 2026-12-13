@@ -1,0 +1,10 @@
+<% content_for(:page_title) { "编辑小说标签" } %>
+<div class="novel-page">
+  <%= render "novels/navigation" %>
+  <h1><%= Novel::TAG_CATEGORIES.fetch(@tag.category) %> · <%= @tag.name %></h1>
+  <% if @tag.errors.any? %><p role="alert"><%= @tag.errors.full_messages.to_sentence %></p><% end %>
+  <%= form_with model: @tag, class: "novel-editor" do |form| %>
+    <div><%= form.label :description, "说明" %><%= form.text_area :description, rows: 5, maxlength: 2000 %></div>
+    <%= form.submit "保存说明", class: "st-button" %>
+  <% end %>
+</div>

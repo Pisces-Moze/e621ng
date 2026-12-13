@@ -31,19 +31,19 @@ class CommentVotesController < ApplicationController
   end
 
   def create
-    @comment = Comment.find(params[:comment_id])
+    @comment = visible_comment
     @comment_vote = VoteManager.comment_vote!(comment: @comment, user: CurrentUser.user, score: params[:score])
     if @comment_vote == :need_unvote && !params[:no_unvote].to_s.truthy?
       VoteManager.comment_unvote!(comment: @comment, user: CurrentUser.user)
     end
     @comment.reload
-    render json: { score: @comment.score, our_score: @comment_vote == :need_unvote ? 0 : @comment_vote.score }
+    render json: { score: @comment.score, our_score: CommentVote.where(comment_id: @comment.id, user_id: CurrentUser.id).pick(:score).to_i }
   rescue UserVote::Error, ActiveRecord::RecordInvalid => e
     render_expected_error(422, e)
   end
 
   def destroy
-    @comment = Comment.find(params[:comment_id])
+    @comment = visible_comment
     VoteManager.comment_unvote!(comment: @comment, user: CurrentUser.user)
   rescue UserVote::Error => e
     render_expected_error(422, e)
@@ -66,6 +66,15 @@ class CommentVotesController < ApplicationController
   end
 
   private
+
+  def visible_comment
+    comment = Comment.find(params[:comment_id])
+    post = comment.post
+    raise ActiveRecord::RecordNotFound unless comment.is_accessible?(CurrentUser.user) &&
+      (!post.is_comment_disabled? || CurrentUser.is_staff?) && post.visible? && Security::Lockdown.post_visible?(post, CurrentUser.user) &&
+      (!CurrentUser.safe_mode? || post.rating == "s")
+    comment
+  end
 
   def search_params
     permitted_params = %i[comment_id user_name user_id comment_creator_id comment_creator_name timeframe score]

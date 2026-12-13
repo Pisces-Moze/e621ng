@@ -26,12 +26,20 @@ class Navigation {
    * The offclick handler is registered on the first toggle to avoid unnecessary overhead on pages where it's not needed.
    */
   private bootstrapMainMenu () {
-    $("#nav-toggle").on("click", (event) => {
+    const $toggle = $("#nav-toggle");
+    $toggle.on("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        $toggle.trigger("click");
+      }
+    });
+    $toggle.on("click", (event) => {
       event.preventDefault();
 
       if (this.mainMenuOffclick === null)
         this.mainMenuOffclick = Offclick.register("#nav-toggle", ".nav-primary, .nav-secondary, .nav-tools, .nav-help", () => {
           this.$wrapper.removeClass("nav-toggled");
+          $toggle.attr("aria-expanded", "false");
           if (this.avatarMenuOffclick)
             this.avatarMenuOffclick.disabled = true;
         });
@@ -39,6 +47,7 @@ class Navigation {
       // Toggle the main menu
       this.mainMenuOffclick.disabled = !this.mainMenuOffclick.disabled;
       this.$wrapper.toggleClass("nav-toggled", !this.mainMenuOffclick.disabled);
+      $toggle.attr("aria-expanded", String(!this.mainMenuOffclick.disabled));
 
       // Clean up the avatar menu
       if (this.avatarMenuOffclick)

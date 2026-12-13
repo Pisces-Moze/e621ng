@@ -41,6 +41,7 @@ export interface ArtistItem extends AutocompleteItem {
 
 export interface WikiItem extends AutocompleteItem {
   id: number;
+  public_id?: string;
   category: number; // API returns the category ID
 }
 

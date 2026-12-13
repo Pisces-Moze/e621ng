@@ -6,9 +6,9 @@
   <%# ===== VOTE ===== #%>
   <div
     class="ptbr-vote"
-    data-score="<%= @post.score %>"
-    data-up="<%= @post.up_score %>"
-    data-down="<%= @post.down_score %>"
+    data-score="<%= @post.display_score %>"
+    data-up="<%= @post.display_up_score %>"
+    data-down="<%= @post.display_down_score %>"
     data-state="<%= post_score_state(@post) %>"
     data-vote="<%= @post.own_vote.nil? ? 0 : @post.own_vote.score %>"
   >
@@ -19,10 +19,10 @@
       title="Vote Up"
     ><%= svg_icon(:chevron_up) %></button>
     <button class="st-button kinetic ptbr-score" title="Post Score">
-      <%= @post.score %>
+      <%= @post.display_score %>
     </button>
     <span class="ptbr-breakdown hidden">
-      <span><%= @post.up_score %></span><span><%= @post.down_score %></span>
+      <span><%= @post.display_up_score %></span><span><%= @post.display_down_score %></span>
     </span>
     <button
       class="st-button kinetic ptbr-vote-button"
@@ -46,16 +46,16 @@
 <% else %>
   <div
     class="ptbr-vote"
-    data-score="<%= @post.score %>"
-    data-up="<%= @post.up_score %>"
-    data-down="<%= @post.down_score %>"
+    data-score="<%= @post.display_score %>"
+    data-up="<%= @post.display_up_score %>"
+    data-down="<%= @post.display_down_score %>"
     data-state="<%= post_score_state(@post) %>"
   >
     <button class="st-button kinetic ptbr-score anonymous" title="Score">
-      <%= @post.score %>
+      <%= @post.display_score %>
     </button>
     <span class="ptbr-breakdown hidden">
-      <span><%= @post.up_score %></span><span><%= @post.down_score %></span>
+      <span><%= @post.display_up_score %></span><span><%= @post.display_down_score %></span>
     </span>
   </div>
 <% end %>
@@ -68,7 +68,7 @@
       <option value="original" <%= "selected" if selected_size == "original" %>>Original</option>
       <option value="fit" <%= "selected" if selected_size == "fit" %>>Fit (Horizontal)</option>
       <option value="fitv" <%= "selected" if selected_size == "fitv" %>>Fit (Vertical)</option>
-      <% if !@post.is_video? %>
+      <% if !@post.is_video? && @post.allow_sample_resize? %>
         <option value="large" <%= "selected" if selected_size == "large" %>>Sample (<%= Danbooru.config.large_image_width %>px)</option>
       <% end %>
       <% Danbooru.config.video_samples.keys.each do |size| %>

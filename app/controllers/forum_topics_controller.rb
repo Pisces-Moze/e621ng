@@ -36,7 +36,7 @@ class ForumTopicsController < ApplicationController
                             .includes(topic: [:category])
                             .includes(:creator, :updater)
                             .search(topic_id: @forum_topic.id)
-                            .reorder("forum_posts.id")
+                            .reorder("forum_posts.created_at ASC, forum_posts.id ASC")
                             .paginate(params[:page])
 
     # Determine which posts are associated with AIBURs
@@ -48,7 +48,7 @@ class ForumTopicsController < ApplicationController
         BulkUpdateRequest.where(forum_post_id: ids).pluck(:forum_post_id),
       ].flatten
 
-      @original_forum_post_id = @forum_topic.original_post.id
+      @original_forum_post_id = @forum_topic.original_post&.id
       @current_page = @forum_posts.current_page if @forum_posts.pagination_mode == :numbered
 
     end

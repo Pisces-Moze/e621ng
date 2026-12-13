@@ -1,0 +1,45 @@
+<% content_for(:page_title) { "我的书架" } %>
+<div class="nvx-app nvx-shelf">
+  <%= render "nav_linpx", active: :shelf, back: novels_path, bar_title: "我的书架" %>
+
+  <main class="nvx-main">
+    <div class="nvx-main-inner">
+      <div class="nvx-shelf-head">
+        <div>
+          <h1 class="nvx-page-title">我的书架</h1>
+          <p class="nvx-page-sub">收藏的作品会出现在这里，按最近阅读或收藏时间排序。</p>
+        </div>
+        <div class="nvx-sort" role="group" aria-label="书架排序">
+          <%= link_to "最近阅读", shelf_novels_path(sort: "read"),
+                      class: "nvx-btn", aria: { pressed: @shelf_sort == "read" } %>
+          <%= link_to "最近收藏", shelf_novels_path(sort: "added"),
+                      class: "nvx-btn", aria: { pressed: @shelf_sort == "added" } %>
+        </div>
+      </div>
+
+      <% if @novels.empty? %>
+        <p class="nvx-empty">书架还是空的，去 <%= link_to "书城", novels_path %> 找几本喜欢的作品吧。</p>
+      <% else %>
+        <div class="nvx-list">
+          <% @novels.each do |book| %>
+            <% last = @progress[book.id] %>
+            <% chapter_ids = @chapter_ids[book.id] || [] %>
+            <% index = last && chapter_ids.index(last) %>
+            <% actions = capture do %>
+              <%= link_to(index ? "继续阅读" : "开始阅读",
+                          read_novel_path(book, chapter: last || 1),
+                          class: "nvx-btn nvx-btn-primary nvx-btn-sm") %>
+              <%= button_to "移出", favorite_novel_path(book), method: :delete,
+                            params: { source: "shelf" },
+                            form: { data: { confirm: "把《#{book.title}》移出书架？" } },
+                            class: "nvx-btn nvx-btn-ghost nvx-btn-sm" %>
+            <% end %>
+            <%= render "card", book: book, stats: @stats,
+                       note: (index ? "读到第 #{index + 1} 章" : "尚未开始阅读"),
+                       actions: actions %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  </main>
+</div>

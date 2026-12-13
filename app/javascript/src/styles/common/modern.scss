@@ -1,0 +1,676 @@
+// =============================================================================
+// e621 镜像 · 全新展示层设计系统（modern.scss）
+// -----------------------------------------------------------------------------
+// 目标：在不改动业务 Ruby / 路由 / 鉴权 / JS 合约的前提下，用一套清晰、留白、
+// 明暗自适应、卡片化的视觉体系，替换旧的拥挤布局，并修复以下现网故障：
+//   1. 作品页搜索区工具图标 absolute 定位跨区，压在「筛选与浏览」折叠按钮上；
+//   2. 模式 <select> 展开后黑字深底几乎不可读（原生控件未随主题配色）。
+//
+// 实现方式：
+//   - 颜色/间距/圆角/阴影/字号走本文件的 CSS 变量（--ui-*）。
+//   - 布局问题（absolute 跨区）一律改为正常流 / 显式 grid，消除重叠。
+//   - <select>/<input> 用 color-scheme 与显式前景背景，保证深色主题可读。
+//   - 保留 body[data-th-main=...] 的配色语义，主题切换/色盲调色板/cookie 偏好继续生效。
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// 0. 设计令牌
+// -----------------------------------------------------------------------------
+:root {
+  --ui-radius-sm: 6px;
+  --ui-radius: 10px;
+  --ui-radius-lg: 14px;
+  --ui-gap-xs: 0.35rem;
+  --ui-gap-sm: 0.6rem;
+  --ui-gap: 0.9rem;
+  --ui-gap-lg: 1.35rem;
+  --ui-ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --ui-shadow-1: 0 1px 2px rgba(16, 24, 40, 0.05), 0 8px 24px -12px rgba(16, 24, 40, 0.18);
+  --ui-shadow-2: 0 12px 32px -16px rgba(16, 24, 40, 0.28);
+  --ui-max: 1360px;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ui-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -16px rgba(0, 0, 0, 0.8);
+    --ui-shadow-2: 0 16px 40px -20px rgba(0, 0, 0, 0.9);
+  }
+}
+
+// 深色系主题给原生控件正确配色，避免「黑字深底」不可读
+body[data-th-main="hexagon"],
+body[data-th-main="bloodlust"],
+body[data-th-main="forest"],
+body[data-th-main="pony"] {
+  color-scheme: dark;
+}
+
+// -----------------------------------------------------------------------------
+// 1. 基础与可访问性
+// -----------------------------------------------------------------------------
+body {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  line-height: 1.55;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-link) 30%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: 2px;
+}
+
+[id] { scroll-margin-top: 5rem; }
+
+a {
+  text-underline-offset: 0.15em;
+  text-decoration-thickness: 0.06em;
+}
+
+// -----------------------------------------------------------------------------
+// 2. 排版
+// -----------------------------------------------------------------------------
+h1, h2, h3, h4, h5 {
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+h1 { margin: 0 0 var(--ui-gap); }
+h2, h3 { margin: var(--ui-gap-lg) 0 var(--ui-gap-sm); }
+
+small, .hint, .footnote { color: var(--color-text-muted); }
+
+// -----------------------------------------------------------------------------
+// 3. 表单控件（修复 select 黑字深底、统一输入外观）
+// -----------------------------------------------------------------------------
+input[type="text"],
+input[type="search"],
+input[type="password"],
+input[type="email"],
+input[type="url"],
+input[type="number"],
+input[type="date"],
+input[type="time"],
+input[type="tel"],
+select,
+textarea {
+  border-radius: var(--ui-radius-sm);
+  border: 1px solid color-mix(in srgb, var(--color-text) 22%, transparent);
+  background-color: var(--color-foreground);
+  color: var(--color-text);
+  font: inherit;
+  transition: border-color 0.16s var(--ui-ease), box-shadow 0.16s var(--ui-ease);
+
+  &:focus {
+    border-color: var(--color-link);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-link) 28%, transparent);
+    outline: none;
+  }
+}
+
+// 原生下拉：显式背景/前景，保证深色主题下展开项清晰可读
+select {
+  option {
+    background-color: var(--color-foreground);
+    color: var(--color-text);
+  }
+}
+
+select optgroup {
+  background-color: var(--color-foreground);
+  color: var(--color-text);
+}
+
+input::placeholder, textarea::placeholder {
+  color: color-mix(in srgb, var(--color-text-muted) 80%, transparent);
+}
+
+input[type="checkbox"], input[type="radio"] {
+  accent-color: var(--color-link);
+}
+
+// -----------------------------------------------------------------------------
+// 4. 按钮
+// -----------------------------------------------------------------------------
+.st-button,
+input[type="submit"],
+input[type="button"],
+input[type="reset"],
+button.st-button {
+  border-radius: var(--ui-radius-sm);
+  font-weight: 600;
+  border: 1px solid color-mix(in srgb, var(--color-text) 22%, transparent);
+  transition: background-color 0.16s var(--ui-ease), border-color 0.16s var(--ui-ease),
+    color 0.16s var(--ui-ease), box-shadow 0.16s var(--ui-ease);
+
+  &:hover { box-shadow: var(--ui-shadow-1); }
+  &:disabled, &[disabled] { opacity: 0.55; cursor: not-allowed; }
+}
+
+// -----------------------------------------------------------------------------
+// 5. 导航 —— 粘性顶栏 + 清晰分组（修复跨区问题）
+// -----------------------------------------------------------------------------
+nav.navigation {
+  z-index: 200;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-text) 14%, transparent);
+  backdrop-filter: saturate(160%) blur(10px);
+
+  .nav-logo {
+    .nav-brand-tagline {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--color-link);
+    }
+  }
+
+  .nav-primary,
+  .nav-secondary {
+    li > a {
+      border-radius: var(--ui-radius-sm);
+      transition: background-color 0.14s var(--ui-ease), color 0.14s var(--ui-ease);
+
+      &:hover { background-color: color-mix(in srgb, var(--color-text) 8%, transparent); }
+    }
+
+    li.current > a, li > a.current {
+      background-color: color-mix(in srgb, var(--color-link) 16%, transparent);
+      color: var(--color-link-active, var(--color-link));
+    }
+
+    li.nav-group-sep { pointer-events: none; }
+  }
+
+  .nav-tools, .nav-help {
+    li a { border-radius: var(--ui-radius-sm); }
+  }
+}
+
+// 移动端抽屉打开时，避免内容溢出与遮挡
+html.nav-toggled nav.navigation {
+  .nav-primary, .nav-secondary {
+    max-height: calc(100vh - 8rem);
+    overflow-y: auto;
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 6. 作品列表 —— 重构 grid，修复搜索/工具/模式重叠
+// -----------------------------------------------------------------------------
+.post-index {
+  gap: var(--ui-gap);
+
+  & > .sidebar {
+    display: flex;
+    flex-flow: column;
+    gap: var(--ui-gap);
+
+    // 模式 select：整宽、清晰配色
+    #mode-box-mode, #mode-box #set-id {
+      width: 100%;
+      padding: 0.5rem;
+      font: inherit;
+      background-color: var(--color-foreground);
+      color: var(--color-text);
+    }
+  }
+
+  & > .content {
+    min-width: 0;
+  }
+}
+
+// 高级搜索 / 布局设置浮层：保留 absolute 下拉行为（由 SearchControls.ts 的
+// .active 控制显隐），仅做视觉现代化——圆角、阴影、深色可读、内边距。
+// 注意：它们的定位仍由 _settings.scss 提供（top/left/right），这里只改外观，
+// 不改定位，避免破坏 offclick 与桌面/移动两套浮层定位。
+#advanced-search-container,
+#layout-settings-container {
+  border-radius: var(--ui-radius);
+  border: 1px solid color-mix(in srgb, var(--color-text) 18%, transparent);
+  box-shadow: var(--ui-shadow-2);
+  background: var(--color-foreground);
+  padding: var(--ui-gap);
+
+  h3 {
+    margin: 0 0 var(--ui-gap-sm);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+
+    button {
+      border: 0;
+      background: transparent;
+      color: var(--color-text-muted);
+      cursor: pointer;
+    }
+  }
+}
+
+// 搜索表单、操作按钮和展开的设置面板各自占用布局空间。
+:is(.post-index, .post-display) > .post-workspace-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--ui-gap-sm) var(--ui-gap);
+  position: relative;
+  padding: var(--ui-gap);
+  border: 1px solid var(--color-table-border);
+  border-radius: var(--ui-radius);
+  background: var(--color-foreground);
+  box-shadow: none;
+
+  > .post-workspace-query { min-width: 0; }
+
+  > .search-controls {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-gap-xs);
+    justify-content: flex-end;
+    align-items: center;
+    background: transparent;
+    padding: 0;
+
+    > .sc-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+      padding: 0.35rem;
+      border-radius: var(--ui-radius-sm);
+    }
+  }
+
+  > #advanced-search-container,
+  > #layout-settings-container {
+    position: static;
+    grid-column: 1 / -1;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+
+    h3 {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--ui-gap-sm);
+      button { position: static; flex: none; }
+    }
+  }
+}
+
+@media (min-width: 50rem) {
+  body[data-st-stickysearch="true"] .post-index > .post-workspace-search {
+    position: sticky;
+    top: 0;
+    z-index: 15;
+  }
+
+  body[data-st-stickysearch="true"][data-th-stickyheader="true"] .post-index > .post-workspace-search {
+    top: 3.75rem;
+  }
+}
+
+// 折叠开关按钮
+.sidebar-collapse-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-gap-sm);
+  width: 100%;
+  margin-bottom: var(--ui-gap-sm);
+}
+
+// -----------------------------------------------------------------------------
+// 7. 作品瀑布与卡片
+// -----------------------------------------------------------------------------
+article.thumbnail {
+  .thm-link {
+    border-radius: var(--ui-radius);
+    overflow: hidden;
+    box-shadow: var(--ui-shadow-1);
+    transition: box-shadow 0.2s var(--ui-ease), transform 0.2s var(--ui-ease);
+  }
+
+  &:hover .thm-link {
+    box-shadow: var(--ui-shadow-2);
+    transform: translateY(-2px);
+  }
+}
+
+.posts-info-bar { border-radius: var(--ui-radius-sm); }
+
+// -----------------------------------------------------------------------------
+// 8. 作品详情
+// -----------------------------------------------------------------------------
+#image-container,
+#image-container img,
+#image-container video { border-radius: var(--ui-radius-lg); }
+
+#post-show-display .sidebar > section {
+  background: var(--color-foreground);
+  border: 1px solid color-mix(in srgb, var(--color-text) 14%, transparent);
+  border-radius: var(--ui-radius);
+  padding: var(--ui-gap);
+  box-shadow: var(--ui-shadow-1);
+}
+
+#post-show-display .sidebar > section > h3 {
+  margin: 0 0 var(--ui-gap-sm);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+// -----------------------------------------------------------------------------
+// 9. 手风琴 / 折叠交互层
+// -----------------------------------------------------------------------------
+.modern-accordion {
+  border-bottom: 1px solid color-mix(in srgb, var(--color-text) 14%, transparent);
+
+  h3 { margin: 0; }
+
+  .modern-accordion-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-gap-sm);
+    width: 100%;
+    padding: 0.55rem 0.15rem;
+    border: 0;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+
+    span { flex: 1 1 auto; }
+
+    .modern-accordion-chevron {
+      flex: 0 0 auto;
+      width: 16px;
+      height: 16px;
+      transition: transform 0.2s var(--ui-ease);
+      color: var(--color-text-muted);
+    }
+
+    &[aria-expanded="false"] .modern-accordion-chevron { transform: rotate(-90deg); }
+
+    &:focus-visible { outline: 2px solid var(--color-link); outline-offset: 2px; }
+  }
+
+  .modern-accordion-body {
+    padding: 0 var(--ui-gap-sm) var(--ui-gap-sm);
+    &[hidden] { display: none; }
+  }
+}
+
+[data-modern-collapsible] {
+  > [aria-controls] { cursor: pointer; }
+  > .is-collapsed { display: none; }
+
+  &.is-collapsed > [aria-controls] .modern-accordion-chevron {
+    transform: rotate(-90deg);
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 10. 表格 / 列表
+// -----------------------------------------------------------------------------
+.directory-heading {
+  display: grid;
+  min-width: 0;
+  gap: var(--ui-gap-sm);
+  padding: var(--ui-gap);
+  margin-bottom: var(--ui-gap);
+  border: 1px solid var(--color-table-border);
+  border-radius: var(--ui-radius);
+  background: var(--color-section-lighten-5);
+
+  > h1, > p { margin: 0; }
+}
+
+table.striped th,
+table.search th {
+  font-weight: 650;
+  letter-spacing: 0.03em;
+}
+
+table.striped td,
+table.striped th { padding: 0.55rem 0.7rem; }
+
+table.striped tbody tr:hover > td {
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+}
+
+// -----------------------------------------------------------------------------
+// 11. 评论 / 论坛 / 动态 卡片
+// -----------------------------------------------------------------------------
+.comment, .forum-post, .blip {
+  border: 1px solid color-mix(in srgb, var(--color-text) 14%, transparent);
+  border-radius: var(--ui-radius);
+  box-shadow: var(--ui-shadow-1);
+}
+
+.list-of-comments > .comment + .comment,
+.list-of-forum-posts > .forum-post + .forum-post,
+.response-list > .blip + .blip {
+  margin-top: var(--ui-gap-sm);
+}
+
+// -----------------------------------------------------------------------------
+// 12. 分页 / 页脚
+// -----------------------------------------------------------------------------
+nav.pagination {
+  border-radius: var(--ui-radius);
+  border: 1px solid color-mix(in srgb, var(--color-text) 14%, transparent);
+  box-shadow: var(--ui-shadow-1);
+}
+
+footer.footer-wrapper {
+  margin-top: var(--ui-gap-lg);
+  border-top: 1px solid color-mix(in srgb, var(--color-text) 14%, transparent);
+  padding-top: var(--ui-gap);
+}
+
+// -----------------------------------------------------------------------------
+// 12b. 共享页面 shell：标签/评论/论坛/账户/维基/帮助等通用列表与表单
+// -----------------------------------------------------------------------------
+// 通用内容分区卡片（部分页面用 .section 作为表单/说明容器）
+.section {
+  background: var(--color-foreground);
+  border: 1px solid color-mix(in srgb, var(--color-text) 14%, transparent);
+  border-radius: var(--ui-radius);
+  padding: var(--ui-gap);
+  box-shadow: var(--ui-shadow-1);
+}
+
+// 链接列表页（账户首页、帮助索引等 .link-page）
+.link-page {
+  li { line-height: 1.9; }
+}
+
+// 搜索表单容器（form_search 渲染为 .section#searchform）
+#searchform {
+  margin-bottom: var(--ui-gap);
+}
+
+// 搜索表单的 Show/Hide 链接
+#search-form-show-link,
+#search-form-hide-link {
+  display: inline-block;
+  margin-bottom: var(--ui-gap-sm);
+  font-weight: 600;
+}
+
+// 通用表单布局：label 块级、字段间距统一
+form.form_search,
+form.search-form {
+  .input {
+    margin-bottom: var(--ui-gap-sm);
+  }
+
+  label {
+    display: block;
+    margin-bottom: 0.2rem;
+    font-weight: 600;
+  }
+
+  input[type="text"],
+  input[type="search"],
+  select,
+  textarea {
+    max-width: 100%;
+  }
+}
+
+// 帮助/百科正文阅读宽度
+#c-help .dtext-container,
+#c-wiki-pages .dtext-container {
+  max-width: 78ch;
+  line-height: 1.7;
+}
+
+// -----------------------------------------------------------------------------
+// 13. 页面骨架与响应式布局
+// -----------------------------------------------------------------------------
+.site-skip {
+  position: fixed;
+  inset: 0 auto auto 0;
+  transform: translateY(-120%);
+  z-index: 250;
+  padding: .7rem 1rem;
+  border-radius: var(--ui-radius-sm);
+  color: var(--color-text);
+  background: var(--color-foreground);
+
+  &:focus { transform: translateY(0); }
+}
+
+body:not(.c-static.a-home) #page.site-page {
+  width: min(var(--ui-max), calc(100% - 1.5rem));
+  margin: var(--ui-gap) auto 0;
+  box-sizing: border-box;
+  padding: var(--ui-gap);
+  border-radius: var(--ui-radius-lg);
+}
+
+#page .post-workspace-filters,
+#page .post-workspace-details,
+#page .post-workspace-gallery,
+#page .post-workspace-media,
+#page .post-display > .comments {
+  min-width: 0;
+  border: 1px solid var(--color-table-border);
+  border-radius: var(--ui-radius);
+  background-image: none;
+  box-shadow: none;
+  padding: var(--ui-gap);
+}
+
+.post-display { gap: var(--ui-gap); }
+
+body.c-static.a-home {
+  #a-home { width: 100%; max-width: 64rem; gap: var(--ui-gap); }
+  .home-section:not(.home-search-section) { max-width: 36rem; }
+  .home-hero {
+    display: grid;
+    align-items: center;
+    width: min(100%, 62rem);
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, .85fr);
+    gap: var(--ui-gap-lg);
+    padding: .75rem clamp(1rem, 4vw, 2.5rem);
+    box-sizing: border-box;
+
+    .mascot-section {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1;
+      margin: 0;
+    }
+
+    .home-search-section {
+      position: relative;
+      border-radius: var(--ui-radius-lg);
+    }
+  }
+}
+
+@media (max-width: 49.999rem) {
+  .post-index {
+    grid-template-areas: "search" "sidebar" "content";
+    grid-template-rows: min-content min-content 1fr;
+  }
+
+  html.nav-toggled nav.navigation:has(.nav-secondary.empty) {
+    grid-template-areas:
+      "logo logo controls"
+      "offleft primary primary"
+      "offleft tools tools"
+      "offleft help help"
+      "offbott offbott offbott";
+
+    .nav-secondary.empty { display: none; }
+  }
+
+  body.c-static.a-home .home-hero {
+    max-width: 35rem;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 34rem) {
+  :is(.post-index, .post-display) > .post-workspace-search {
+    grid-template-columns: minmax(0, 1fr);
+    > .search-controls { justify-content: start; }
+  }
+
+  body:not(.c-static.a-home) #page.site-page {
+    width: calc(100% - .75rem);
+    padding: .45rem;
+  }
+}
+
+@media (min-width: 50rem) {
+  .post-index {
+    grid-template-areas: "search search" "sidebar content";
+    grid-template-columns: minmax(12rem, 17rem) minmax(0, 1fr);
+    grid-template-rows: min-content 1fr;
+    align-items: start;
+  }
+
+  .post-display {
+    grid-template-areas:
+      "search search"
+      "content sidebar"
+      "comments sidebar"
+      "adscape adscape";
+    grid-template-columns: minmax(0, 1fr) minmax(13rem, 19rem);
+    grid-template-rows: min-content min-content min-content 1fr;
+    align-items: start;
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 14. 减少动效
+// -----------------------------------------------------------------------------
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}

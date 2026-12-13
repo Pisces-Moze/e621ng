@@ -67,7 +67,7 @@ module PostSets
 
     def posts
       @posts ||= begin
-        temp = ::Post.tag_match(tag_string).paginate_posts(page, limit: limit, includes: [:uploader])
+        temp = ::Post.tag_match(tag_string).paginate_posts(page, limit: limit, includes: [:uploader, :upstream_mirror_post])
 
         @post_count = temp.total_count
         temp

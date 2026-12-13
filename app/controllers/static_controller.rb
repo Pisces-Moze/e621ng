@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class StaticController < ApplicationController
+  skip_before_action :require_site_account, only: %i[home privacy code_of_conduct]
+  before_action -> { require_site_account(public_read: true) }, only: %i[home privacy code_of_conduct]
   def privacy
     @page_name = "e621:privacy_policy"
     @page = format_wiki_page(@page_name)
@@ -63,6 +65,7 @@ class StaticController < ApplicationController
   end
 
   def home
+    @home_news = NewsUpdate.recent
     @mascot_id = cookies[:mascot].to_i
     mascot_list = Mascot.active_for_browser
     selected_mascot = @mascot_id > 0 ? mascot_list[@mascot_id] : nil

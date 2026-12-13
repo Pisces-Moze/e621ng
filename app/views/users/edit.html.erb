@@ -1,10 +1,10 @@
 <% active_section = active_settings_section(params[:tab]) %>
 <div id="c-users"><div id="a-edit">
-  <h1>Settings</h1>
+  <h1>设置</h1>
 
   <div class="settings-layout">
-    <nav class="settings-nav" aria-label="Settings sections">
-      <input type="search" name="find" value="<%= params[:find] %>" placeholder="Search Settings" aria-label="Search settings">
+    <nav class="settings-nav" aria-label="设置分区">
+      <input type="search" name="find" value="<%= params[:find] %>" placeholder="搜索设置" aria-label="搜索设置">
 
       <ul class="settings-nav-list">
         <% settings_sections.each do |section| %>
@@ -13,10 +13,10 @@
       </ul>
 
       <form class="settings-nav-select" method="get" action="<%= request.path %>">
-        <select name="tab" aria-label="Settings section">
+        <select name="tab" aria-label="设置分区">
           <%= options_for_select(settings_sections.map { |section| [section.label, section.key] }, active_section.key) %>
         </select>
-        <noscript><button type="submit" class="st-button">Go</button></noscript>
+        <noscript><button type="submit" class="st-button">前往</button></noscript>
       </form>
     </nav>
 
@@ -26,16 +26,16 @@
           <%= render "users/partials/edit/#{section.key}", form: form %>
         </section>
       <% end %>
-      <p class="settings-no-results" hidden>No settings found.</p>
+      <p class="settings-no-results" hidden>没有找到匹配的设置。</p>
       <settings-submit>
-        <%= form.button :submit, "Save Settings" %>
+        <%= form.button :submit, "保存设置" %>
       </settings-submit>
     <% end %>
   </div>
 </div></div>
 
 <% content_for(:page_title) do %>
-  Settings
+  设置
 <% end %>
 
 <%= render "secondary_links" %>

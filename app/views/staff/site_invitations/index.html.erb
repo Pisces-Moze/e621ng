@@ -1,0 +1,64 @@
+<% content_for(:page_title) { "邀请码管理" } %>
+<% content_for(:adm_subtitle) { "邀请码用于授权一个账号关闭安全模式。可以按用户名查询并撤回授权。" } %>
+
+<% if @issued_code %>
+  <section class="adm-card">
+    <header class="adm-card-head"><h2>新邀请码</h2></header>
+    <div class="adm-card-body">
+      <%= label_tag :issued_code, "请复制并私下发给受邀者，完整邀请码仅显示这一次。" %>
+      <%= text_field_tag :issued_code, @issued_code, readonly: true, autocomplete: "off", size: 50 %>
+    </div>
+  </section>
+<% end %>
+
+<section class="adm-card">
+  <header class="adm-card-head"><h2>生成与有效期</h2></header>
+  <div class="adm-card-body">
+    <%= form_with url: update_validity_staff_site_invitations_path, method: :patch do %>
+      <div class="adm-field">
+        <%= label_tag :validity_hours, "新邀请码有效期（小时）" %>
+        <%= number_field_tag :validity_hours, @validity_hours, required: true, min: 1, max: 8760 %>
+      </div>
+      <p class="adm-hint">有效期从生成时开始计算。已生成的邀请码保留原到期时间。</p>
+      <div class="adm-form-actions"><%= submit_tag "保存有效期" %></div>
+    <% end %>
+    <div class="adm-form-actions">
+      <%= button_to "生成邀请码", staff_site_invitations_path, class: "adm-btn adm-btn-primary" %>
+    </div>
+  </div>
+</section>
+
+<section class="adm-card">
+  <header class="adm-card-head"><h2>邀请码列表</h2></header>
+  <div class="adm-card-body">
+    <%= form_with url: staff_site_invitations_path, method: :get do %>
+      <%= label_tag :account, "使用账号" %>
+      <%= search_field_tag :account, @account, placeholder: "完整用户名" %>
+      <%= submit_tag "查询" %>
+    <% end %>
+    <% if @invitations.empty? %>
+      <p>还没有邀请码。</p>
+    <% else %>
+      <div class="adm-table-wrap">
+        <table class="striped">
+          <thead><tr><th>尾号</th><th>状态</th><th>生成者</th><th>到期时间</th><th>使用账号</th><th>使用时间</th><th>操作</th></tr></thead>
+          <tbody>
+            <% @invitations.each do |invitation| %>
+              <% status = invitation.status %>
+              <tr>
+                <td><code>…<%= invitation.code_hint %></code></td>
+                <td><%= { available: "未使用", used: "已授权", expired: "已过期", revoked: "已撤销" }.fetch(status) %></td>
+                <td><%= invitation.created_by&.pretty_name || "—" %></td>
+                <td><%= l(invitation.expires_at, format: :long) %></td>
+                <td><%= invitation.used_by ? link_to(invitation.used_by.pretty_name, user_path(invitation.used_by)) : "—" %></td>
+                <td><%= invitation.used_at ? l(invitation.used_at, format: :long) : "—" %></td>
+                <td><%= button_to(status == :used ? "撤回账号授权" : "撤回邀请码", staff_site_invitation_path(invitation), method: :delete, class: "adm-btn adm-btn-danger") unless status == :revoked %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <%= render PaginatorComponent.new(records: @invitations) %>
+    <% end %>
+  </div>
+</section>

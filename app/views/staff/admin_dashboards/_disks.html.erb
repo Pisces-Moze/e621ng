@@ -1,0 +1,39 @@
+<section class="adm-card">
+  <header class="adm-card-head"><h2>缓存盘容量</h2></header>
+  <div class="adm-card-body adm-disks">
+    <% disks.each do |path, space, cache_usage| %>
+      <div class="adm-disk">
+        <h3><%= path %></h3>
+        <% if space && space[:total].positive? %>
+          <% total = space.fetch(:total) %>
+          <% available = space.fetch(:available) %>
+          <% used = total - available %>
+          <%
+            cached = 0
+            segments = { originals: "原件缓存", thumbnails: "缩略图", samples: "850px 样图" }.map do |kind, label|
+              bytes = (cache_usage || {}).fetch(kind, 0).clamp(0, used - cached)
+              cached += bytes
+              [kind, label, bytes, cached.fdiv(total) * 100]
+            end
+          %>
+          <% stops = segments.map { |kind, _, _, percent| "--#{kind}-end: #{percent}%;" }.join(" ") %>
+          <div class="adm-disk-summary">
+            <div class="adm-disk-ring" aria-hidden="true" style="<%= stops %> --used-end: <%= used.fdiv(total) * 100 %>%;">
+              <span><%= number_to_human_size(total) %></span>
+            </div>
+            <dl>
+              <dt>总容量</dt><dd><%= number_to_human_size(total) %></dd>
+              <% segments.each do |kind, label, bytes, _| %>
+                <dt class="adm-disk-legend <%= kind %>"><%= label %></dt><dd><%= cache_usage ? number_to_human_size(bytes) : "暂不可读" %></dd>
+              <% end %>
+              <dt class="adm-disk-legend other"><%= cache_usage ? "其他已用" : "已用" %></dt><dd><%= number_to_human_size(used - cached) %></dd>
+              <dt class="adm-disk-legend free">剩余容量</dt><dd><%= number_to_human_size(available) %></dd>
+            </dl>
+          </div>
+        <% else %>
+          <p class="adm-empty">挂载点不可用。</p>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+</section>

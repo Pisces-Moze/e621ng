@@ -1,0 +1,114 @@
+<% content_for(:page_title) { "作家工作台" } %>
+<div class="nv-shell">
+  <%= render "navigation" %>
+
+  <header class="nv-writer-head">
+    <div>
+      <h1>作家工作台</h1>
+      <p class="nv-meta">管理作品、章节与读者反馈。</p>
+    </div>
+    <%= button_to "新建作品", novels_path, class: "nv-btn nv-btn--primary", form: { data: { nv_new: true } } %>
+  </header>
+
+  <% if @status_counts %>
+    <div class="nv-stats">
+      <% { "我的作品" => @status_counts.values.sum,
+           "草稿" => @status_counts.fetch("draft", 0),
+           "待审核" => @status_counts.fetch("pending", 0),
+           "已发布" => @published_count.to_i }.each do |label, count| %>
+        <div class="nv-stat"><span><%= label %></span><strong><%= number_with_delimiter(count) %></strong></div>
+      <% end %>
+    </div>
+  <% end %>
+
+  <nav class="nv-tabs" aria-label="工作台导航">
+    <% { "overview" => "总览", "works" => "作品管理", "data" => "作品数据", "comments" => "读者评论" }.each do |tab, label| %>
+      <%= link_to label, mine_novels_path(tab: (tab unless tab == "overview")),
+                  aria: { current: ("page" if @writer_tab == tab) } %>
+    <% end %>
+  </nav>
+
+  <% if @writer_tab == "overview" %>
+    <section class="nv-section">
+      <header class="nv-section-head">
+        <h2>最近编辑</h2>
+        <%= link_to "全部作品", mine_novels_path(tab: "works") %>
+      </header>
+      <%= render "writer_works", books: @novels.first(5) %>
+    </section>
+
+  <% elsif @writer_tab == "works" %>
+    <section class="nv-section">
+      <header class="nv-section-head"><h2>作品管理</h2></header>
+      <%= form_with url: mine_novels_path, method: :get, class: "nv-toolbar" do %>
+        <%= hidden_field_tag :tab, "works" %>
+        <%= search_field_tag :q, @title_query, placeholder: "搜索我的作品", class: "nv-search",
+                             aria: { label: "搜索我的作品" }, maxlength: 100 %>
+        <%= select_tag :status, options_for_select(Novel::STATUS.invert, @status),
+                       include_blank: "全部状态", aria: { label: "审核状态" } %>
+        <%= submit_tag "筛选", class: "nv-btn" %>
+      <% end %>
+      <%= render "writer_works", books: @novels %>
+    </section>
+
+  <% elsif @writer_tab == "data" %>
+    <section class="nv-section">
+      <header class="nv-section-head"><h2>作品数据</h2></header>
+      <% if @chart %>
+        <div class="nv-charts">
+          <% @chart[:series].each do |label, values| %>
+            <%= render "chart", title: label, dates: @chart[:dates], values: values %>
+          <% end %>
+        </div>
+      <% end %>
+      <% if @novels.empty? %><p class="nv-empty">小说发布后，读者数据会显示在这里。</p><% end %>
+      <div class="nv-works">
+        <% @novels.each do |book| %>
+          <% reads, ratings, average = @writer_stats.fetch(book.id, [0, 0, nil]) %>
+          <article class="nv-work">
+            <span class="nv-cover nv-cover--placeholder"><%= (book.published_title.presence || "未").first %></span>
+            <div>
+              <h3><%= link_to book.published_title.presence || "未命名", edit_novel_path(book) %></h3>
+              <p><%= number_with_delimiter(reads) %> 位读者 ·
+                 <%= average ? "#{average} 分（#{ratings} 人）" : "暂无评分" %> ·
+                 <%= number_with_delimiter(@writer_favorites.fetch(book.id, 0)) %> 次收藏 ·
+                 <%= number_with_delimiter(@writer_comment_counts.fetch(book.id, 0)) %> 条评论</p>
+            </div>
+            <div class="nv-work-ops">
+              <%= link_to "查看", novel_path(book), class: "nv-btn nv-btn--ghost" %>
+            </div>
+          </article>
+        <% end %>
+      </div>
+    </section>
+
+  <% else %>
+    <section class="nv-section">
+      <header class="nv-section-head"><h2>读者评论</h2></header>
+      <% if @writer_comments.empty? %><p class="nv-empty">暂无读者评论。</p><% end %>
+      <div class="nv-works">
+        <% @writer_comments.first(24).each do |comment| %>
+          <article class="nv-work">
+            <span class="nv-cover nv-cover--placeholder"><%= comment.user.name.first %></span>
+            <div>
+              <h3><%= comment.user.name %> · <%= link_to comment.work_title || "未命名", read_novel_path(comment.novel_id, chapter: 1, anchor: "novel-comment-#{comment.id}") %></h3>
+              <p><%= truncate(comment.body, length: 200) %></p>
+            </div>
+          </article>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+
+  <% if @writer_tab != "overview" %>
+    <% more = @writer_tab == "comments" ? @writer_comments.size > 24 : @more_works %>
+    <nav class="nv-pager" aria-label="工作台分页">
+      <% if @writer_page > 1 %>
+        <%= link_to "上一页", mine_novels_path(tab: @writer_tab, status: @status, q: @title_query, page: @writer_page - 1), class: "nv-btn" %>
+      <% end %>
+      <% if more %>
+        <%= link_to "下一页", mine_novels_path(tab: @writer_tab, status: @status, q: @title_query, page: @writer_page + 1), class: "nv-btn" %>
+      <% end %>
+    </nav>
+  <% end %>
+</div>

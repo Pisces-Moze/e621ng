@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="<%= I18n.locale %>">
 <head>
   <%= render "layouts/head" %>
 </head>
@@ -14,9 +14,10 @@
 
   <%= render partial: "layouts/partials/toasts" %>
 
-  <%= render "static/tos_warning" %>
+  <% pending_announcement = @home_news if @home_news && cookies[:site_announcement_seen] != @home_news.acknowledgement_key %>
+  <%= render "static/tos_warning", announcement: pending_announcement %>
 
-  <% if show_region_notice? %>
+  <% if !pending_announcement && show_region_notice? %>
     <%= render "static/region_notice" %>
   <% end %>
 

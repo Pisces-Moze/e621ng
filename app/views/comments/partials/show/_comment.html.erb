@@ -19,7 +19,7 @@
       <%= render AvatarComponent.new(user: comment.creator) %>
     </div>
     <div class="post-time">
-      <%= link_to time_ago_in_words_tagged(comment.created_at), post_path(id: comment.post_id, anchor: "comment-#{comment.id}") %>
+      <%= link_to time_ago_in_words_tagged(comment.created_at), catalog_post_path(id: comment.post_id, anchor: "comment-#{comment.id}") %>
     </div>
   </div>
   <div class="content">

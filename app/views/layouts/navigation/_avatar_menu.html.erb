@@ -16,7 +16,7 @@
   <% if avatar_url %>
     <picture>
       <source srcset="<%= avatar_url[0] %>" type="image/webp">
-      <%= image_tag(avatar_url[1], alt: "User avatar") %>
+      <%= image_tag(avatar_url[1], alt: "用户头像") %>
     </picture>
   <% end %>
   </span>
@@ -36,7 +36,7 @@
       <% if avatar_url %>
         <picture>
           <source srcset="<%= avatar_url[0] %>" type="image/webp">
-          <%= image_tag(avatar_url[1], alt: "User avatar") %>
+          <%= image_tag(avatar_url[1], alt: "用户头像") %>
         </picture>
       <% end %>
       </span>
@@ -46,56 +46,60 @@
     <a
       href="<%= has_mail ? dmails_path(search: { to_id: user.id }, folder: "received") : dmails_path %>"
       class="savm-profile-mail"
-      aria-label="Messages"
-      title="Messages"
+      aria-label="私信"
+      title="私信"
     >
       <%= svg_icon(:mail) %>
     </a>
   </div>
 
+  <% if user.is_admin? %>
+    <a href="<%= staff_admin_dashboard_path %>">管理后台</a>
+  <% end %>
+
   <%# has_uploads %>
   <a href="<%= posts_path(tags: "user:#{user.name}") %>" class="must-uploads">
-    <%= svg_icon(:images) %> Uploads
+    <%= svg_icon(:images) %> 上传作品
   </a>
   <a href="<%= comments_path(group_by: "comment", search: { poster_id: user.id }) %>" class="must-uploads secondary">
-    <%= svg_icon(:corner_down_right) %> Responses
+    <%= svg_icon(:corner_down_right) %> 回复
   </a>
   <a href="<%= posts_path(tags: "user:#{user.name} status:modqueue") %>" class="must-uploads secondary">
-    <%= svg_icon(:clock_fading) %> Pending
+    <%= svg_icon(:clock_fading) %> 待审
   </a>
 
   <%# has_favorites %>
   <a href="<%= favorites_path %>" class="must-favorites">
-    <%= svg_icon(:heart) %> Favorites
+    <%= svg_icon(:heart) %> 收藏
   </a>
 
   <%# has_sets %>
   <a href="<%= post_sets_path(search: { creator_id: user.id }) %>" class="must-sets">
-    <%= svg_icon(:group) %> Sets
+    <%= svg_icon(:group) %> 收藏夹
   </a>
 
 
-  <span class="savm-divider with-text must-comments-forums">Mentioned You</span>
+  <span class="savm-divider with-text must-comments-forums">提到了你</span>
 
   <%# has_comments %>
   <a href="<%= comments_path(group_by: :comment, search: { body_matches: user.name }) %>" class="must-comments">
-    <%= svg_icon(:message_square) %> Comments
+    <%= svg_icon(:message_square) %> 评论
   </a>
 
   <%# has_forums %>
   <a href="<%= forum_posts_path(search: { body_matches: user.name }) %>" class="must-forums">
-    <%= svg_icon(:lectern) %> Forums
+    <%= svg_icon(:lectern) %> 论坛
   </a>
 
   <%# has_blips %>
   <a href="<%= blips_path(search: { body_matches: user.name }) %>" class="must-blips">
-    <%= svg_icon(:megaphone) %> Blips
+    <%= svg_icon(:megaphone) %> 动态
   </a>
 
   <span class="savm-divider must-comments-forums"></span>
 
 
   <a href="<%= session_path %>" data-method="delete">
-    <%= svg_icon(:log_out) %> Sign Out
+    <%= svg_icon(:log_out) %> 退出登录
   </a>
 </span>

@@ -223,7 +223,7 @@ class UserPresenter
     tags = Tag.where(name: tag_names).map do |tag|
       {
         name: tag.name,
-        count: tag.post_count,
+        count: tag.display_post_count,
         category_id: tag.category,
       }
     end
@@ -238,7 +238,7 @@ class UserPresenter
     Tag.where(name: tags).map do |tag|
       {
         name: tag.name,
-        count: tag.post_count,
+        count: tag.display_post_count,
         category_id: tag.category,
       }
     end

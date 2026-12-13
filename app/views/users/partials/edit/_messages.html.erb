@@ -1,48 +1,48 @@
 <!-- DMails -->
-<settings-group name="dmails">DMails</settings-group>
+<settings-group name="dmails">私信</settings-group>
 
 <settings-entry group="dmails" class="inline" search="user account dmails email e-mail notify notifications messages">
-  <settings-head><%= form.label :receive_email_notifications, label: "DMail Email Notifications" %></settings-head>
+  <settings-head><%= form.label :receive_email_notifications, label: "私信邮件通知" %></settings-head>
   <settings-body>
     <%= form.input_field :receive_email_notifications, as: :boolean, class: "st-toggle" %>
     <%= form.label :receive_email_notifications, "!", class: "st-toggle", role: "switch" %>
   </settings-body>
   <settings-hint>
-    Send an email when you receive a new DMail.
+    收到新私信时发送邮件提醒。
   </settings-hint>
 </settings-entry>
 
 <settings-entry group="dmails" class="inline" search="dmails messages filter banned block enable disable toggle">
-  <settings-head>Disable DMails</settings-head>
+  <settings-head>停用私信</settings-head>
   <settings-body>
     <%= form.input_field :disable_user_dmails, as: :boolean, class: "st-toggle", disabled: CurrentUser.is_staff? %>
     <%= form.label :disable_user_dmails, "!", class: "st-toggle", role: "switch" %>
   </settings-body>
   <settings-hint>
-    Prevent other users from sending you DMails.
+    禁止其他用户给你发送私信。
     <% if CurrentUser.is_staff? %>
-      <br />Staff members are not allowed to disable DMails.
+      <br />站务人员不能停用私信。
     <% end %>
   </settings-hint>
 </settings-entry>
 
 <settings-entry group="dmails" search="dmails messages filter banned block words">
-  <settings-head>DMail Filters</settings-head>
+  <settings-head>私信过滤词</settings-head>
   <settings-body>
     <%= hidden_field_tag "user[dmail_filter_attributes][id]", @user.dmail_filter.try(:id) %>
     <%= text_field_tag "user[dmail_filter_attributes][words]", @user.dmail_filter.try(:words), id: "user_dmail_filter_attributes_words", class: "text optional", size: 40 %>
   </settings-body>
   <settings-hint>
-    A list of banned words (space delimited). Any dmail you receive with a banned word will automatically be deleted.
+    违禁词列表（以空格分隔）。收到的私信若包含这些词，会被自动删除。
   </settings-hint>
 </settings-entry>
 
 
 <!-- Forum -->
-<settings-group name="forum">Forum</settings-group>
+<settings-group name="forum">论坛</settings-group>
 
 <settings-entry group="forum" class="inline" search="user account forum activity dot bubble toggle notify notification">
-  <settings-head><%= form.label :forum_notification_dot, label: "Forum Activity Dot" %></settings-head>
+  <settings-head><%= form.label :forum_notification_dot, label: "论坛活动提示点" %></settings-head>
   <settings-body>
     <%= form.input_field :forum_notification_dot, as: :boolean, class: "st-toggle" %>
     <%= form.label :forum_notification_dot, "!", class: "st-toggle", role: "switch" %>

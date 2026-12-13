@@ -13,6 +13,10 @@ class NewsUpdate < ApplicationRecord
     end
   end
 
+  def acknowledgement_key
+    "#{id}-#{Digest::SHA256.hexdigest(message.to_s)}"
+  end
+
   def invalidate_cache
     Cache.delete("recent_news_v2")
   end

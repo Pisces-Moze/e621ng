@@ -10,64 +10,64 @@
 
   <!-- Wiki -->
   <div class="profile-container dtext-container">
-    <h2>Upload Limit</h2>
+    <h2>上传限额</h2>
     <%= format_text(@page.body, allow_color: true) %>
   </div>
 
   <!-- Formula -->
   <div class="profile-container">
     <% if @user.no_uploading %>
-      <p><%= is_current_user ? "You" : link_to_user(@user) %> cannot upload posts.</p>
+      <p><%= is_current_user ? "你" : link_to_user(@user) %> 无法上传作品。</p>
 
       <% if is_current_user %>
         <p class="profile-notice">
-          Your ability to upload posts had been manually disabled by a staff member.<br />
-          If you believe that this was done in error, <%= link_to "contact an admin", show_or_new_wiki_pages_path(title: "e621:staff") %> to have this situation resolved.
+          你的上传权限已被站务手动停用。<br />
+          如果你认为这是误操作，请<%= link_to "联系管理员", show_or_new_wiki_pages_path(title: "e621:staff") %>处理。
         </p>
       <% end %>
     <% else %>
       <p>
-        <%= is_current_user ? "You have" : link_to_user(@user) + " has".html_safe %>
-        <strong><%= @user.upload_karma %></strong> upload karma.<br />
-        Each approved upload grants <strong>+1</strong> karma, while each deleted upload deducts <strong>-3</strong> karma.
+        <%= is_current_user ? "你有" : link_to_user(@user) + " 有".html_safe %>
+        <strong><%= @user.upload_karma %></strong> 点上传 Karma。<br />
+        每次通过审核的上传获得 <strong>+1</strong> 点 Karma，每次被删除的上传扣除 <strong>-3</strong> 点 Karma。
         <% if karma_threshold_enabled %>
           <br />
-          At <strong><%= karma_threshold %></strong> karma, uploads bypass the queue entirely.
+          达到 <strong><%= karma_threshold %></strong> 点 Karma 后，上传将完全跳过审核队列。
         <% end %>
       </p>
 
       <% if @user.upload_free? %>
-        <p><%= is_current_user ? "Your" : "This user's" %> uploads bypass the review queue and are posted directly as approved.</p>
+        <p><%= is_current_user ? "你的" : "该用户的" %>上传会跳过审核队列，直接以已通过状态发布。</p>
         <% if @user.can_upload_free? && !@user.upload_karma_free? %>
-          <p>This ability was manually granted by a staff member<%= karma_threshold_enabled ? ", independent of upload karma" : "" %>.</p>
+          <p>该权限由站务手动授予<%= karma_threshold_enabled ? "，与上传 Karma 无关" : "" %>。</p>
         <% end %>
       <% else %>
         <br />
         <p>
-          <%= is_current_user ? "You" : link_to_user(@user) %> currently
-          <%= is_current_user ? "have" : "has" %> <strong><%= @user.upload_slot_ceiling %></strong>
-          maximum upload slot<%= @user.upload_slot_ceiling == 1 ? "" : "s" %> in the review queue.
+          <%= is_current_user ? "你" : link_to_user(@user) %> 目前在审核队列中
+          有 <strong><%= @user.upload_slot_ceiling %></strong>
+          个可用上传名额。
         </p>
 
         <%# Max Slots Formula %>
         <span class="upload-limit-formula">
           <span class="upl-group">
             <span class="upl-element">
-              <abbr class="upl-base" title="Base Upload Slots"><%= pieces[:base] %></abbr>
+              <abbr class="upl-base" title="基础上传名额"><%= pieces[:base] %></abbr>
             </span>
           </span>
 
           <span class="upl-group">
             <span class="upl-math"><%= svg_icon(:plus) %></span>
             <span class="upl-element">
-              <abbr class="upl-approved" title="Approved Posts and Replacements"><%= pieces[:approved] %></abbr> / 10
+              <abbr class="upl-approved" title="已通过的作品与替换"><%= pieces[:approved] %></abbr> / 10
             </span>
           </span>
 
           <span class="upl-group">
             <span class="upl-math"><%= svg_icon(:minus) %></span>
             <span class="upl-element">
-              <abbr class="upl-deleted" title="Deleted or Replaced Posts, Rejected Replacements&#013;<%= pieces[:deleted_ignore] %> of your Replaced Posts do not affect your upload slots">
+              <abbr class="upl-deleted" title="已删除或已替换的作品、被驳回的替换&#013;<%= pieces[:deleted_ignore] %> 个被替换的作品不计入上传名额">
                 <%= pieces[:deleted] %></abbr> / 4
             </span>
           </span>
@@ -75,36 +75,36 @@
           <span class="upl-group">
             <span class="upl-math"><%= svg_icon(:equals) %></span>
             <span class="upl-element">
-              <abbr class="upl-max" title="Maximum Upload Slots&#013;Capped at <%= @user.upload_slot_ceiling %> slots"><%= @user.upload_slots_max %></abbr>
+              <abbr class="upl-max" title="最大上传名额&#013;上限为 <%= @user.upload_slot_ceiling %> 个"><%= @user.upload_slots_max %></abbr>
             </span>
           </span>
         </span>
 
         <div class="upload-limit-explanation">
-          <abbr title="Base Upload Slots" class="ul-num upl-base"><%= pieces[:base] %></abbr>
+          <abbr title="基础上传名额" class="ul-num upl-base"><%= pieces[:base] %></abbr>
           <div class="ul-exp">
-            <h5>Base Slots</h5>
-            <span>Default number of concurrent queued uploads allowed.</span>
+            <h5>基础名额</h5>
+            <span>默认允许同时排队等待审核的上传数量。</span>
           </div>
 
-          <abbr title="Approved Posts and Replacements" class="ul-num upl-approved"><%= pieces[:approved] %></abbr>
+          <abbr title="已通过的作品与替换" class="ul-num upl-approved"><%= pieces[:approved] %></abbr>
           <div class="ul-exp">
-            <h5>Approved Posts and Replacements</h5>
-            <span>Uploads that had been manually approved.</span>
+            <h5>已通过的作品与替换</h5>
+            <span>经人工审核通过的上传。</span>
           </div>
 
-          <abbr title="Deleted or Replaced Posts, Rejected Replacements" class="ul-num upl-deleted"><%= pieces[:deleted] %></abbr>
+          <abbr title="已删除或已替换的作品、被驳回的替换" class="ul-num upl-deleted"><%= pieces[:deleted] %></abbr>
           <div class="ul-exp">
-            <h5>Deleted / Replaced / Rejected</h5>
-            <span>Uploads that had been rejected, one way or another.</span>
+            <h5>已删除／已替换／被驳回</h5>
+            <span>以各种方式被驳回的上传。</span>
           </div>
 
-          <abbr title="Maximum Upload Slots" class="ul-num upl-max"><%= @user.upload_slots_max %></abbr>
+          <abbr title="最大上传名额" class="ul-num upl-max"><%= @user.upload_slots_max %></abbr>
           <div class="ul-exp">
-            <h5>Maximum Slots</h5>
+            <h5>最大名额</h5>
             <span>
-              Total number of concurrent queued uploads allowed.<br />
-              This number is capped at <strong><%= @user.upload_slot_ceiling %></strong> slots.
+              允许同时排队等待审核的上传总数。<br />
+              该数值上限为 <strong><%= @user.upload_slot_ceiling %></strong> 个名额。
             </span>
           </div>
         </div>
@@ -112,52 +112,52 @@
         <%# Pending Slots Formula %>
         <br />
         <p>
-          <%= is_current_user ? "You" : link_to_user(@user) %> currently
-          <%= is_current_user ? "have" : "has" %> <strong><%= @user.upload_slots %></strong>
-          available slot<%= @user.upload_slots == 1 ? "" : "s" %> in the review queue.
+          <%= is_current_user ? "你" : link_to_user(@user) %> 目前在审核队列中
+          <%= is_current_user ? "有" : "有" %> <strong><%= @user.upload_slots %></strong>
+          个可用上传名额。
         </p>
 
         <span class="upload-limit-formula">
           <span class="upl-group">
             <span class="upl-element">
-              <abbr class="upl-max" title="Maximum Upload Slots&#013;Capped at <%= @user.upload_slot_ceiling %> slots"><%= @user.upload_slots_max %></abbr>
+              <abbr class="upl-max" title="最大上传名额&#013;上限为 <%= @user.upload_slot_ceiling %> 个"><%= @user.upload_slots_max %></abbr>
             </span>
           </span>
 
           <span class="upl-group">
             <span class="upl-math"><%= svg_icon(:minus) %></span>
             <span class="upl-element">
-              <abbr class="upl-pending" title="Pending or Flagged Posts, Pending Replacements"><%= pieces[:pending] %></abbr>
+              <abbr class="upl-pending" title="待审或已标记的作品、待处理的替换"><%= pieces[:pending] %></abbr>
             </span>
           </span>
 
           <span class="upl-math"><%= svg_icon(:equals) %></span>
           <span class="upl-group">
             <span class="upl-element">
-              <abbr class="upl-total" title="Remaining Upload Slots&#013;Cannot go below 0"><%= @user.upload_slots %></abbr>
+              <abbr class="upl-total" title="剩余上传名额&#013;最低为 0"><%= @user.upload_slots %></abbr>
             </span>
           </span>
         </span>
         
         <div class="upload-limit-explanation">
-          <abbr title="Maximum Upload Slots" class="ul-num upl-max"><%= @user.upload_slots_max %></abbr>
+          <abbr title="最大上传名额" class="ul-num upl-max"><%= @user.upload_slots_max %></abbr>
           <div class="ul-exp">
-            <h5>Maximum Slots</h5>
+            <h5>最大名额</h5>
             <span>
-              Total number of concurrent queued uploads allowed.<br />
+              允许同时排队等待审核的上传总数。<br />
             </span>
           </div>
 
-          <abbr title="Pending or Flagged Posts, Pending Replacements" class="ul-num upl-pending"><%= pieces[:pending] %></abbr>
+          <abbr title="待审或已标记的作品、待处理的替换" class="ul-num upl-pending"><%= pieces[:pending] %></abbr>
           <div class="ul-exp">
-            <h5>Pending / Flagged</h5>
-            <span>Posts that are currently awaiting review.</span>
+            <h5>待审／已标记</h5>
+            <span>正在等待审核的作品。</span>
           </div>
 
-          <abbr title="Remaining Upload Slots" class="ul-num upl-total"><%= @user.upload_slots %></abbr>
+          <abbr title="剩余上传名额" class="ul-num upl-total"><%= @user.upload_slots %></abbr>
           <div class="ul-exp">
-            <h5>Upload Slots</h5>
-            <span>Remaining number of posts that can be queued for review.</span>
+            <h5>上传名额</h5>
+            <span>还可以排队等待审核的作品数量。</span>
           </div>
         </div>
       <% end %>
@@ -168,12 +168,12 @@
     <!-- Throttle -->
     <div class="profile-container">
       <p>
-        You are limited to 30 uploads per hour.
+        每小时最多上传 30 个作品。
       </p>
       <ul>
-        <li>Remaining hourly uploads: <%= CurrentUser.hourly_upload_limit %></li>
+        <li>本小时剩余上传次数：<%= CurrentUser.hourly_upload_limit %></li>
         <% unless CurrentUser.upload_free? || CurrentUser.is_privileged? %>
-          <li>Remaining hourly tag edits: <%= CurrentUser.post_edit_limit %></li>
+          <li>本小时剩余标签编辑次数：<%= CurrentUser.post_edit_limit %></li>
         <% end %>
       </ul>
     </div>
@@ -184,5 +184,5 @@
 <%= render "secondary_links" %>
 
 <% content_for(:page_title) do %>
-  Upload Limit
+  上传限额
 <% end %>

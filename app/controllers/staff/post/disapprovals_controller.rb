@@ -23,7 +23,7 @@ module Staff
             render json: @post_disapproval
           end
           fmt.html do
-            redirect_to post_path(id: pd_params[:post_id])
+            redirect_to catalog_post_path(id: pd_params[:post_id])
           end
         end
       end

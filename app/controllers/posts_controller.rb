@@ -3,6 +3,9 @@
 class PostsController < ApplicationController
   include JsonResponseHelper
 
+  skip_before_action :require_site_account, only: %i[index show show_seq random count]
+  before_action -> { require_site_account(public_read: true) }, only: %i[index show show_seq random count]
+
   before_action :member_only, except: %i[show show_seq index random count]
   before_action :admin_only, only: [:update_iqdb]
   before_action :ensure_lockdown_disabled, except: %i[index show show_seq random count]
@@ -12,10 +15,11 @@ class PostsController < ApplicationController
     params[:md5] = nil unless params[:md5].is_a?(String)
     if params[:md5].present?
       @post = Post.find_by!(md5: params[:md5])
+      enforce_post_access!(@post)
       respond_with(@post) do |format|
-        format.html { redirect_to post_path(@post) }
+        format.html { redirect_to catalog_post_path(@post) }
         format.json do
-          pick_json_format(@post, mode: params[:mode], collection: false)
+          pick_json_format(@post, mode: params[:mode], collection: false, public_ids: public_post_response?)
         end
       end
     else
@@ -26,16 +30,27 @@ class PostsController < ApplicationController
         return
       end
 
-      @post_set = PostSets::Post.new(@tag_query, params[:page], limit: params[:limit], random: params[:random])
+      unless prefetch_request?
+        UpstreamMirrorSetting.record_mirror_visit! if UpstreamMirror::Client.enabled? && request.format.html?
+        refresh_native_catalog
+      end
+      native_query = catalog_search_query(@tag_query, default_creation_order: !params[:page].to_s.match?(/\A[ab]\d+\z/))
+      @browse_order = "created" if !@tag_query.match?(/(?:\A|\s)order:/i) && native_query.end_with?("order:created")
+      @search_title = @tag_query.split.first(25).join(" ").tr("_", " ").presence
+
+      @post_set = PostSets::Post.new(native_query, params[:page], limit: params[:limit], random: params[:random])
       @posts = @post_set.posts
 
       # Record trending tags for page 1 queries to avoid double-counting pagination
-      if @tag_query.present? && (params[:page].blank? || params[:page].to_i <= 1)
+      if !prefetch_request? && @tag_query.present? && (params[:page].blank? || params[:page].to_i <= 1)
         SearchTrendHourly.record_query!(@tag_query, ip: request.remote_ip)
+      end
+      if @tag_query.present? && (params[:page].blank? || params[:page] == "1")
+        record_recommendation_signal { RecommendationSearch.record!(CurrentUser.user, @tag_query) }
       end
 
       @query = @tag_query.blank? ? [] : @tag_query.strip.split(/ /, 2).compact_blank
-      if @query.length == 1
+      if @query.length == 1 && !CurrentUser.safe_mode?
         @wiki_page = WikiPage.titled(@query[0])
 
         # redirect?
@@ -54,7 +69,7 @@ class PostsController < ApplicationController
 
       respond_with(@posts) do |format|
         format.json do
-          pick_json_format(@post_set.api_posts, mode: params[:mode])
+          pick_json_format(@post_set.api_posts.select { |post| post.visible? && Security::Lockdown.post_visible?(post, CurrentUser.user) }, mode: params[:mode], public_ids: public_post_response?)
         end
         format.atom
       end
@@ -75,9 +90,16 @@ class PostsController < ApplicationController
   end
 
   def show
-    @post = Post.includes(:uploader, :approver).find(params[:id])
+    request.format = :html if request.format.to_s == "*/*"
+    @post = public_post_response? ? find_catalog_post(params[:id]) : Post.find(params[:id].to_s.delete_prefix("internal-"))
 
-    raise User::PrivilegeError, "Post unavailable" unless Security::Lockdown.post_visible?(@post, CurrentUser.user)
+    enforce_post_access!(@post)
+    prepare_mirrored_post
+    if request.format.html? && params[:id].to_s != @post.catalog_key.to_s
+      return redirect_to post_path(@post.catalog_key, request.query_parameters)
+    end
+    prepare_recommendation_visit(params[:from_recommendation])
+    prepare_recommendation_sequence(params[:rec_list])
 
     # Parse params
     @current_set_id = params[:post_set_id].to_i if params[:post_set_id].is_a?(String)
@@ -89,7 +111,7 @@ class PostsController < ApplicationController
 
     @has_samples = @post.is_image? || @post.video_sample_list[:has]
 
-    if request.format.html? && @post.comment_count > 0
+    if request.format.html? && (@post.comment_count > 0 || @post.upstream_mirror_post)
       @comments = @post.comments.above_threshold.includes(:creator, :updater).to_a
       Comment.preload_vote_by!(@comments, CurrentUser.id) unless CurrentUser.user&.is_logged_out?
     else
@@ -98,15 +120,24 @@ class PostsController < ApplicationController
 
     respond_with(@post) do |format|
       format.json do
-        pick_json_format(@post, mode: params[:mode], collection: false)
+        pick_json_format(@post, mode: params[:mode], collection: false, public_ids: public_post_response?)
       end
     end
   end
 
   def show_seq
-    @post = PostSearchContext.new(params).post
+    query = params[:q].presence || params[:tags].presence || ""
+    return head :bad_request unless query.is_a?(String)
 
-    raise User::PrivilegeError, "Post unavailable" unless Security::Lockdown.post_visible?(@post, CurrentUser.user)
+    native_query = catalog_search_query(query, default_creation_order: params[:browse_order] == "created")
+    context = PostSearchContext.new(params, query: native_query)
+    @post = context.post
+    params[:browse_page] = context.browse_page if context.browse_page
+
+    enforce_post_access!(@post)
+    prepare_mirrored_post
+    @has_samples = @post.is_image? || @post.video_sample_list[:has]
+    prepare_recommendation_visit(nil)
 
     # Parse params
     params[:post_set_id] = params[:post_set_id].is_a?(String) ? params[:post_set_id].to_i : nil
@@ -116,7 +147,7 @@ class PostsController < ApplicationController
     @parent_post_set = PostSets::PostRelationship.new(@post.parent_id, include_deleted: include_deleted, want_parent: true)
     @children_post_set = PostSets::PostRelationship.new(@post.id, include_deleted: include_deleted, want_parent: false)
 
-    if request.format.html? && @post.comment_count > 0
+    if request.format.html? && (@post.comment_count > 0 || @post.upstream_mirror_post)
       @comments = @post.comments.above_threshold.includes(:creator, :updater).to_a
       Comment.preload_vote_by!(@comments, CurrentUser.id) unless CurrentUser.user&.is_logged_out?
     else
@@ -172,8 +203,9 @@ class PostsController < ApplicationController
     tags = params[:tags] || ""
     @post = Post.tag_match("#{tags} order:random").limit(1).first
     raise ActiveRecord::RecordNotFound if @post.nil?
+    enforce_post_access!(@post)
     respond_with(@post) do |format|
-      format.html { redirect_to post_path(@post, q: params[:tags]) }
+      format.html { redirect_to catalog_post_path(@post, q: params[:tags]) }
       format.json do
         pick_json_format(@post, mode: params[:mode], collection: false)
       end
@@ -195,10 +227,176 @@ class PostsController < ApplicationController
 
   private
 
+  def enforce_post_access!(post)
+    return if !post.loginblocked? && !post.safeblocked? && !post.siteblocked? && Security::Lockdown.post_visible?(post, CurrentUser.user) &&
+      (!CurrentUser.user.is_logged_out? || post.visible?)
+
+    raise ActiveRecord::RecordNotFound
+  end
+
+  def public_post_response?
+    request.format.html? || (request.format.json? && !params[:mode].to_s.in?(%w[thumbnail thumbnails]) &&
+      !params[:id].to_s.start_with?("internal-"))
+  end
+
+  def find_catalog_post(key)
+    posts = Post.includes(:uploader, :approver, :upstream_mirror_post)
+    if (match = /\Ainternal-(\d+)\z/.match(key.to_s))
+      return posts.find(match[1])
+    end
+    match = /\A(\d+)(?:-(archive(?:-\d+)?))?\z/.match(key.to_s)
+    raise ActiveRecord::RecordNotFound unless match
+
+    id, archive_key = match.captures
+    row = catalog_row(id, archive_key)
+    return posts.find(row.native_post_id) if row&.native_post_id
+    raise ActiveRecord::RecordNotFound if archive_key
+
+    if UpstreamMirror::Client.enabled? && row.nil?
+      row = UpstreamMirrorPost.ingest([UpstreamMirror::Client.new.post(id)]).first
+    end
+    if row
+      UpstreamMirror::NativeCatalog.sync_posts(UpstreamMirrorPost.where(id: row.id), limit: 1)
+      return posts.find(row.reload.native_post_id) if row.native_post_id
+    end
+
+    posts.find(id)
+  rescue UpstreamMirror::Client::Error
+    posts.find(id)
+  end
+
+  def catalog_row(id, archive_key)
+    mirror = UpstreamMirrorPost.public_catalog.where(upstream_id: id)
+    return mirror.current_identity.first unless archive_key
+
+    mirror.find_by(archive_key: archive_key) || mirror.archived.current_identity.first&.then do |row|
+      row if row.available_archive_key == archive_key
+    end
+  end
+
+  def catalog_search_query(query, default_creation_order:)
+    native_query = public_post_response? ? resolve_catalog_ids(query) : query
+    if default_creation_order && UpstreamMirror::Client.enabled? && !native_query.match?(/(?:\A|\s)order:/i)
+      native_query = [native_query, "order:created"].reject(&:blank?).join(" ")
+    end
+    native_query
+  end
+
+  def resolve_catalog_ids(query)
+    query.gsub(/(?<!\S)id:(\d+)(?:-(archive(?:-\d+)?))?(?!\S)/) do |token|
+      id, key = Regexp.last_match.captures
+      native_id = catalog_row(id, key)&.native_post_id
+      native_id ? "id:#{native_id}" : token
+    end
+  end
+
+  def refresh_native_catalog
+    return unless UpstreamMirror::Client.enabled? && params[:page].to_s.in?(["", "1"])
+    return unless @tag_query.split.all? { |term| !term.include?(":") || term.match?(/\A(?:rating:[seq]|order:(?:hot|score|created|id_desc))\z/i) }
+
+    query = CurrentUser.safe_mode? ? [@tag_query, "rating:s"].join(" ").strip : @tag_query
+    key = ActiveSupport::Digest.hexdigest(query)
+    cache_key = ["upstream-mirror-native-search-refresh", key]
+    return unless Rails.cache.write(cache_key, "queued", expires_in: 35.seconds, unless_exist: true)
+
+    jid = UpstreamMirrorSearchRefreshJob.perform_async(query)
+    Rails.cache.delete(cache_key) unless jid
+  rescue UpstreamMirror::Client::Error, PostIndex::ImportError => error
+    Rails.logger.info("Upstream catalog refresh deferred: #{error.class}")
+  end
+
+  def prepare_mirrored_post
+    row = @post.upstream_mirror_post
+    UpstreamMirror::PostNotes.repair_marker!(@post) if row
+    UpstreamMirror::PostNotes.request(@post) if row && request.format.html? && !prefetch_request?
+    return unless row && request.format.html? && UpstreamMirror::Client.enabled?
+
+    UpstreamMirrorSetting.record_mirror_visit!
+    UpstreamMirror::NativeCatalog.count_existing_tags(relation: UpstreamMirrorPost.where(id: row.id), limit: 1) if row.native_counted_tags.nil?
+    if row.upstream_state == "available" &&
+       (row.upstream_data["width"].blank? || row.checked_at.nil? || row.checked_at < 5.minutes.ago)
+      begin
+        row = row.refresh!
+        unless row.native_projected?
+          UpstreamMirror::NativeCatalog.sync_posts(UpstreamMirrorPost.where(id: row.id), limit: 1)
+          @post.reload
+          enforce_post_access!(@post)
+        end
+      rescue UpstreamMirror::Client::Error => error
+        Rails.logger.info("Upstream preview metadata refresh deferred for mirror row #{row.id}: #{error.class}")
+      rescue PostIndex::ImportError
+        # Comments and downloads can proceed independently of metadata refresh.
+      end
+    end
+    UpstreamMirrorCacheJob.enqueue(row) if row.cached_at.nil? && row.upstream_state == "available"
+    if row.upstream_state == "available" && row.archive_key.blank? &&
+       (row.comments_checked_at.nil? || row.comments_checked_at < 15.minutes.ago)
+      UpstreamMirrorCommentsJob.perform_async(row.id)
+      if row.comments_checked_at.nil? && row.upstream_data["comment_count"].to_i.positive? &&
+         !@post.comments.where.not(upstream_id: nil).exists?
+        Rails.cache.fetch(["mirror-recent-comments", row.id], expires_in: 2.minutes) do
+          UpstreamMirrorCommentsJob.import_recent(row)
+        end
+      end
+    end
+    Rails.cache.fetch(["mirror-tag-categories", row.id], expires_in: 30.minutes) do
+      UpstreamMirror::NativeCatalog.hydrate_tag_categories(row.tag_names)
+      true
+    end
+  rescue UpstreamMirror::Client::Error, PostIndex::ImportError
+    # Native pages keep their persisted copy when upstream access is interrupted.
+  end
+
   def tag_query
     return params[:tags] if params[:tags].present?
     return "" unless params[:post].is_a?(ActionController::Parameters)
     params[:post][:tags].presence || ""
+  end
+
+  # 推荐页冻结列表：按该次推荐的顺序解析上一张 / 下一张
+  def prepare_recommendation_sequence(token)
+    return if token.blank?
+
+    ids = RecommendationList.ids(token)
+    position = ids.index(@post.id)
+    return unless position
+
+    prev_id = position.positive? ? ids[position - 1] : nil
+    next_id = ids[position + 1]
+    @recommendation_sequence = {
+      token: token,
+      position: position + 1,
+      total: ids.size,
+      prev_id: prev_id,
+      next_id: next_id,
+      page: (position / RecommendationsController::PAGE_SIZE) + 1,
+      # 只为生成曝光令牌，不需要真实记录
+      prev_token: prev_id && RecommendationVisit.token(CurrentUser.user, Post.new(id: prev_id)),
+      next_token: next_id && RecommendationVisit.token(CurrentUser.user, Post.new(id: next_id)),
+    }
+  end
+
+  def prepare_recommendation_visit(token)
+    return unless @post.visible? && !@post.is_deleted?
+
+    record_recommendation_signal do
+      RecommendationVisit.record!(CurrentUser.user, @post, token)
+      @recommendation_dwell_token = RecommendationVisit.dwell_token(CurrentUser.user, @post)
+    end
+  end
+
+  def record_recommendation_signal
+    return unless request.get? && request.format.html? && CurrentUser.user.is_logged_in?
+    return if prefetch_request?
+
+    yield
+  rescue ActiveRecord::QueryCanceled, ActiveRecord::Deadlocked => error
+    Rails.logger.warn("Recommendation signal deferred: #{error.class}")
+  end
+
+  def prefetch_request?
+    request.headers["Sec-Purpose"].to_s.include?("prefetch") || request.headers["Purpose"] == "prefetch" ||
+      request.headers["X-Gallery-Prefetch"] == "1"
   end
 
   def respond_with_post_after_update(post)
@@ -235,7 +433,7 @@ class PostsController < ApplicationController
         end
         response_params = { q: params[:tags_query], pool_id: params[:pool_id], post_set_id: params[:post_set_id] }
         response_params.compact_blank!
-        redirect_to post_path(post, response_params)
+        redirect_to catalog_post_path(post, response_params)
       end
 
       format.json do
@@ -244,7 +442,9 @@ class PostsController < ApplicationController
     end
   end
 
-  def ensure_can_edit(_post)
+  def ensure_can_edit(post)
+    raise User::PrivilegeError, "镜像作品的标签与描述由 e621 同步。" if post.upstream_mirror_post
+
     can_edit = CurrentUser.can_post_edit_with_reason
     raise User::PrivilegeError, "Updater #{User.throttle_reason(can_edit)}" unless can_edit == true
   end

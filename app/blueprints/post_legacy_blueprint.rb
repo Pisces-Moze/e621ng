@@ -4,12 +4,14 @@
 # rubocop:disable Style/SymbolProc
 
 class PostLegacyBlueprint < Blueprinter::Base
-  identifier :id
+  identifier(:id) { |post, options| options[:public_ids] ? post.catalog_id : post.id }
+  field :catalog_number
 
   # TODO: For compatibility reasons, the following fields are in the same order as in the old API.
   # When we update the API to not include the object wrapper, we can reorder these fields more logically.
 
-  fields :created_at, :updated_at
+  field(:created_at) { |post| post.display_uploaded_at }
+  field(:updated_at) { |post| post.display_updated_at }
 
   field :file do |post|
     file_attributes = {
@@ -58,9 +60,9 @@ class PostLegacyBlueprint < Blueprinter::Base
 
   field :score do |post|
     {
-      up: post.up_score,
-      down: post.down_score,
-      total: post.score,
+      up: post.display_up_score,
+      down: post.display_down_score,
+      total: post.display_score,
     }
   end
 
@@ -89,7 +91,8 @@ class PostLegacyBlueprint < Blueprinter::Base
     }
   end
 
-  fields :rating, :fav_count
+  field :rating
+  field(:fav_count) { |post| post.display_fav_count }
 
   field :sources do |post|
     post.source.split("\n")

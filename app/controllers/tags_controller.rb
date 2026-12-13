@@ -8,21 +8,21 @@ class TagsController < ApplicationController
   def index
     @tags = Tag.search(search_params).paginate(params[:page], limit: params[:limit], search_count: params[:search])
 
-    respond_with(@tags)
+    respond_with(@tags) do |format|
+      format.json { render json: @tags.map { |tag| tag.reference_json.merge("post_count" => tag.display_post_count) } }
+    end
   end
 
   def show
-    if params[:id] =~ /\A\d+\z/
-      @tag = Tag.find(params[:id])
-    else
-      @tag = Tag.find_by!(name: params[:id])
+    @tag = load_tag
+    respond_with(@tag) do |format|
+      format.json { render json: @tag.reference_json.merge("post_count" => @tag.display_post_count) }
     end
-    respond_with(@tag)
   end
 
   def edit
     @from_wiki = request.referer.try(:include?, "wiki_pages") || false
-    @tag = Tag.find(params[:id])
+    @tag = load_tag
     check_privilege(@tag)
     respond_with(@tag)
   end
@@ -34,7 +34,7 @@ class TagsController < ApplicationController
   end
 
   def update
-    @tag = Tag.find(params[:id])
+    @tag = load_tag
     check_privilege(@tag)
     @tag.update(tag_params)
     respond_with(@tag) do |format|
@@ -49,7 +49,7 @@ class TagsController < ApplicationController
   end
 
   def destroy
-    @tag = Tag.find(params[:id])
+    @tag = load_tag
     raise User::PrivilegeError unless @tag.deletable_by?(CurrentUser.user)
 
     errors = []
@@ -81,6 +81,10 @@ class TagsController < ApplicationController
   end
 
   private
+
+  def load_tag
+    Tag.find_reference_number(params[:id]) || Tag.find_by!(name: params[:id])
+  end
 
   def check_privilege(tag)
     raise User::PrivilegeError unless tag.category_editable_by?(CurrentUser.user)

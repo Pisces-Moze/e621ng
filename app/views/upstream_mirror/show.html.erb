@@ -1,0 +1,56 @@
+<% content_for(:page_title) { "作品 ##{@post.upstream_id}" } %>
+<% content_for(:html_header) { stylesheet_link_tag "/upstream-mirror.css" } %>
+<% restricted = @restricted ? "1" : nil %>
+<% original = @media.local_path(:original) || (!@restricted && @post.upstream_state == "available" && @post.original_url) %>
+<% download_url = staff_upstream_mirror_media_path(@post.upstream_id, "original", download: "1") %>
+
+<section class="mirror">
+  <nav class="mirror-nav" aria-label="作品导航">
+    <%= link_to "返回索引", upstream_mirror_path(restricted: restricted) %>
+    <%= link_to "e621 原帖", "https://e621.net/posts/#{@post.upstream_id}", rel: "noreferrer" %>
+    <%= link_to "下载原件", download_url if original %>
+  </nav>
+  <h1>作品 #<%= @post.upstream_id %></h1>
+  <% if @notice %><p role="status"><%= @notice %></p><% end %>
+
+  <% if original %>
+    <% url = staff_upstream_mirror_media_path(@post.upstream_id, "original") %>
+    <% if @media.type(:original).start_with?("image/") %>
+      <%= image_tag url, alt: "作品 ##{@post.upstream_id}", class: "mirror-original" %>
+    <% elsif @media.type(:original).start_with?("video/") %>
+      <%= video_tag url, controls: true, preload: "metadata", class: "mirror-original" %>
+    <% end %>
+  <% elsif (thumbnail = mirror_thumbnail(@post, restricted: restricted)) %>
+    <%= image_tag thumbnail, alt: "作品 ##{@post.upstream_id}", class: "mirror-original" %>
+  <% elsif @restricted && @post.upstream_state == "available" && @post.original_url && !@post.media_error %>
+    <p role="status">正在缓存，稍后刷新可查看原件。</p>
+  <% end %>
+  <% if !original && @post.upstream_state == "available" && @post.original_url.blank? %>
+    <p>上游尚未提供原件链接。</p>
+  <% end %>
+  <% if @post.media_error %><p role="status"><%= @post.media_error %></p><% end %>
+
+  <% if @post.uploader_id %>
+    <p>上传者 <%= link_to @post.uploader_name.presence || "##{@post.uploader_id}",
+                       "https://e621.net/users/#{@post.uploader_id}", rel: "noreferrer" %></p>
+  <% end %>
+  <% if @artists.any? %>
+    <p>作者
+      <% @artists.each do |name| %>
+        <%= link_to name, "https://e621.net/artists?#{URI.encode_www_form("search[name]" => name)}", rel: "noreferrer" %>
+      <% end %>
+    </p>
+  <% end %>
+  <% if @post.description.present? %>
+    <h2>描述</h2>
+    <div class="mirror-description"><%= @post.description %></div>
+  <% end %>
+  <% if @post.tag_names.any? %>
+    <h2>标签</h2>
+    <ul class="mirror-tags">
+      <% @post.tag_names.each do |tag| %>
+        <li><%= link_to tag, upstream_mirror_path(tags: tag, restricted: restricted) %></li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>

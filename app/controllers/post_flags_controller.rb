@@ -30,7 +30,7 @@ class PostFlagsController < ApplicationController
     respond_with(@post_flag) do |fmt|
       fmt.html do
         if @post_flag.errors.empty?
-          redirect_to post_path(id: @post_flag.post_id)
+          redirect_to catalog_post_path(id: @post_flag.post_id)
         else
           @post = Post.find(params[:post_flag][:post_id])
           respond_with(@post_flag)

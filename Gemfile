@@ -41,6 +41,7 @@ gem "vite_rails", "3.11.1"
 
 ### Text processing and versioning
 gem "diffy", "3.4.4"
+gem "redcarpet", "3.6.1"
 gem "rugged", "1.9.6"
 
 # Set LOCAL_DTEXT=true to develop against a checkout in vendor/dtext

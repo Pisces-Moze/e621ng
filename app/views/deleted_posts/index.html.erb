@@ -15,7 +15,7 @@
   <% @posts.each do |post| %>
     <% flag = post.deletion_flag %>
     <tr>
-      <td><%= link_to post.id, post_path(post) %></td>
+      <td><%= link_to post.id, catalog_post_path(post) %></td>
       <td><%= link_to_user post.uploader %></td>
       <td><%= post.tag_string %></td>
       <td>

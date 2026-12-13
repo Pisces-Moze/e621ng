@@ -1,0 +1,12 @@
+<%# locals: (tags:, subscriptions: false, title: "Posts", destination: nil) %>
+<header class="search post-workspace-search">
+  <div class="post-workspace-query">
+    <%= render "posts/partials/common/search", title: title, tags: tags, destination: destination %>
+    <% if subscriptions %>
+      <div class="favorites-order-warning">
+        <%= link_to "Manage Subscriptions", tag_subscriptions_path %>
+      </div>
+    <% end %>
+  </div>
+  <%= render "posts/partials/index/controls" %>
+</header>

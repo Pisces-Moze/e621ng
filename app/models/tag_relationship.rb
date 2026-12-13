@@ -79,20 +79,20 @@ class TagRelationship < ApplicationRecord
   end
 
   def approvable_by?(user)
-    is_pending? && user.is_admin? && (user.is_bd_staff? || !(consequent_tag&.artist&.is_dnp? || antecedent_tag&.artist&.is_dnp?))
+    upstream_id.nil? && is_pending? && user.is_admin? && (user.is_bd_staff? || !(consequent_tag&.artist&.is_dnp? || antecedent_tag&.artist&.is_dnp?))
   end
 
   def deletable_by?(user)
-    (user.is_admin? && !is_deleted?) || (is_pending? && creator.id == user.id)
+    upstream_id.nil? && ((user.is_admin? && !is_deleted?) || (is_pending? && creator.id == user.id))
   end
 
   def editable_by?(user)
-    is_pending? && user.is_admin?
+    upstream_id.nil? && is_pending? && user.is_admin?
   end
 
   # Non-raising mirror of validate_undoable! for UI gating.
   def undoable_by?(user)
-    return false unless user.is_admin?
+    return false unless upstream_id.nil? && user.is_admin?
     validate_undoable!
     true
   rescue UndoError

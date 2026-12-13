@@ -405,7 +405,7 @@ class SessionLoader
   end
 
   def set_safe_mode
-    safe_mode = CurrentSite.safe_mode? || params[:safe_mode].to_s.truthy? || CurrentUser.user.enable_safe_mode?
+    safe_mode = CurrentSite.safe_mode? || params[:safe_mode].to_s.truthy? || CurrentUser.user.enable_safe_mode? || !SiteInvitation.safe_mode_authorized?(CurrentUser.user)
     CurrentUser.safe_mode = safe_mode
   end
 

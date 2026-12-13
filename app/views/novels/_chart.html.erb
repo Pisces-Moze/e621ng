@@ -1,0 +1,15 @@
+<figure class="nv-chart-card">
+  <figcaption>
+    <span><%= title %></span>
+    <strong><%= values.values.sum %></strong>
+  </figcaption>
+  <% max = [values.values.max.to_i, 1].max %>
+  <div class="nv-bars" role="img" aria-label="<%= title %>最近 <%= dates.size %> 天趋势">
+    <% dates.each do |date| %>
+      <% value = values[date].to_i %>
+      <span class="nv-bar" style="--h: <%= (value.to_f / max * 100).round %>%"
+            title="<%= date.strftime('%m-%d') %>：<%= value %>"></span>
+    <% end %>
+  </div>
+  <p class="nv-chart-range"><%= dates.first.strftime("%m-%d") %> — <%= dates.last.strftime("%m-%d") %></p>
+</figure>

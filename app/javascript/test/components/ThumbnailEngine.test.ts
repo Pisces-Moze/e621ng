@@ -49,7 +49,7 @@ describe("ThumbnailEngine", () => {
       expect(el.dataset.previewWebp).toBe(BASE.preview_webp);
 
       const link = el.querySelector<HTMLAnchorElement>("a.thm-link")!;
-      expect(link.getAttribute("href")).toBe("/posts/42");
+      expect(link.getAttribute("href")).toBe("/posts/internal-42");
       expect(link.dataset.target).toBe("42");
       expect(link.dataset.fileExt).toBe("png");
 

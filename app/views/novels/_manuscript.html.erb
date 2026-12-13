@@ -1,0 +1,8 @@
+# frozen_string_literal: true
+
+<% chapters.each do |chapter| %>
+  <section class="novel-manuscript-chapter">
+    <h3><%= chapter.fetch("title") %></h3>
+    <div class="novel-prose"><%= raw NovelMarkdown.render_chapter(chapter) %></div>
+  </section>
+<% end %>

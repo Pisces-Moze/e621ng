@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang="en">
+<html lang="<%= I18n.locale %>">
 <head>
   <%= render "layouts/head" %>
 </head>
 <%= tag.body(**body_attributes(CurrentUser.user)) do %>
   <%= render "layouts/theme_include" %>
 
+  <a class="site-skip" href="#page">跳到主要内容</a>
   <%= render "layouts/navigation/navigation" %>
 
   <% if CurrentUser.user.has_mail? && cookies[:hide_dmail_notice] != "1" %>
@@ -16,7 +17,7 @@
     <%= render "users/2fa_notice" %>
   <% end %>
 
-  <div id="page" role="main">
+  <div id="page" class="site-page" role="main" tabindex="-1">
     <%= render "news_updates/notice", news_update: NewsUpdate.recent %>
 
     <% if CurrentUser.user.is_restricted? && CurrentUser.user.recent_ban&.prevent_login? %>

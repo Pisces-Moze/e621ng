@@ -1,0 +1,46 @@
+<% content_for(:page_title) { "上游作品索引" } %>
+<% content_for(:html_header) { stylesheet_link_tag "/upstream-mirror.css" } %>
+<% restricted = @restricted ? "1" : nil %>
+
+<section class="mirror">
+  <h1><%= @archive ? "本站存档" : "上游作品索引" %></h1>
+  <% if @restricted %><p>使用上游账号 <%= @settings.username %> 浏览</p><% end %>
+  <nav class="mirror-nav" aria-label="作品导航">
+    <%= link_to "实时索引", upstream_mirror_path(restricted: restricted) %>
+    <%= link_to "本站存档", upstream_mirror_path(archive: "1", restricted: restricted) %>
+    <%= link_to "本站上传", posts_path %>
+    <% if CurrentUser.is_admin? %>
+      <%= link_to "同步管理", staff_upstream_mirror_settings_path %>
+    <% end %>
+  </nav>
+
+  <%= form_with url: upstream_mirror_path, method: :get, class: "mirror-search" do %>
+    <%= hidden_field_tag :archive, "1" if @archive %>
+    <%= hidden_field_tag :restricted, restricted if restricted %>
+    <%= label_tag :tags, "标签" %>
+    <%= search_field_tag :tags, @query, maxlength: 500 %>
+    <%= submit_tag "搜索" %>
+  <% end %>
+  <% if @notice %><p role="status"><%= @notice %>。显示已有索引。</p><% end %>
+  <% if @posts.empty? %><p>没有找到作品。</p><% end %>
+
+  <div class="mirror-grid">
+    <% @posts.each do |post| %>
+      <% thumbnail = mirror_thumbnail(post, restricted: restricted) %>
+      <article>
+        <%= link_to upstream_mirror_post_path(post.upstream_id, restricted: restricted), class: "mirror-thumb" do %>
+          <% if thumbnail %>
+            <%= image_tag thumbnail, alt: "作品 ##{post.upstream_id}", loading: "lazy", referrerpolicy: "no-referrer" %>
+          <% else %>
+            <span>作品 #<%= post.upstream_id %></span>
+          <% end %>
+          <%= mirror_badges(post) %>
+        <% end %>
+      </article>
+    <% end %>
+  </div>
+  <% if @next_before || @next_page %>
+    <p><%= link_to "下一页", upstream_mirror_path(tags: @query.presence, before: @next_before, page: @next_page,
+                                                 archive: @archive ? "1" : nil, restricted: restricted) %></p>
+  <% end %>
+</section>

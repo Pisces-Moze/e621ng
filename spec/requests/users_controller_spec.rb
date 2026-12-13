@@ -13,6 +13,45 @@ RSpec.describe UsersController do
       expect(response).to have_http_status(:ok)
     end
 
+    it "includes shadow users in activity sorting and shows synchronized local totals without a status row" do
+      allow(ExceptionLog).to receive(:add) { |error| raise error }
+      reader = create(:user, name: "directory_reader")
+      shadow_id = UpstreamMirror::ShadowUsers.resolve([{ "id" => 8_734_105, "name" => "directory_author" }]).fetch(8_734_105)
+      shadow = User.find(shadow_id)
+      sign_in_as reader
+      fixture_author = create(:user)
+      CurrentUser.scoped(fixture_author) do
+        active = create(:post, uploader: fixture_author)
+        active.update_columns(uploader_id: shadow.id)
+        create(:post, uploader: fixture_author).update_columns(uploader_id: shadow.id, is_deleted: true)
+        source = { creator: fixture_author, creator_ip_addr: "127.0.0.1" }
+        create(:comment, **source, post: active).update_columns(creator_id: shadow.id)
+        create(:hidden_comment, **source, post: active).update_columns(creator_id: shadow.id)
+        create(:forum_post, **source).update_columns(creator_id: shadow.id)
+        create(:blip, **source).update_columns(creator_id: shadow.id)
+        create(:note, **source, post: active).update_columns(creator_id: shadow.id)
+      end
+      UpstreamCommunityEntry.ingest("post_versions", [
+        { "id" => 8_734_106, "updater_id" => shadow.upstream_id, "post_id" => 8_734_108 },
+        { "id" => 8_734_107, "updater_id" => shadow.upstream_id, "is_hidden" => true },
+      ])
+      expect(shadow.user_status).to be_nil
+
+      %w[post_upload_count note_count post_update_count].each do |order|
+        get users_path(search: { name_matches: "directory_*", order: order })
+        expect(response).to have_http_status(:ok)
+        rows = Nokogiri::HTML(response.body).css("#a-index tbody tr")
+        expect(rows.size).to eq(2)
+        expect(rows.first.css("td").map { |cell| cell.text.squish }.first(9)).to eq(
+          ["", "directory_author 上游", "2", "1", "1", "1", "1", "1", "1"],
+        )
+      end
+      get user_path(shadow, history: "post_versions")
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("8734106")
+      expect(response.body).not_to include("8734107")
+    end
+
     context "with a name param matching an existing user" do
       let(:user) { create(:user) }
 
@@ -402,8 +441,10 @@ RSpec.describe UsersController do
   # ---------------------------------------------------------------------------
 
   describe "POST /users" do
+    let!(:invite_code) { SiteInvitation.issue!(create(:admin_user)) }
     let(:valid_params) do
       {
+        invite_code: invite_code,
         user: {
           name: "signup_test_user",
           email: "signup_test_user@example.com",

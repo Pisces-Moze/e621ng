@@ -1,0 +1,61 @@
+<% content_for(:page_title) { "小说标签" } %>
+<div class="nvx-app nvx-tags">
+  <%= render "novels/nav_linpx", active: :tags, back: novels_path, bar_title: "全站标签",
+              bar_right_path: novels_path, bar_right_icon: :library, bar_right_label: "小说书城" %>
+
+  <main class="nvx-main">
+    <div class="nvx-main-inner">
+      <div class="nvx-section-head">
+        <h2>全站标签</h2>
+      </div>
+      <p class="nvx-more">点击标签查看对应作品</p>
+
+      <%= form_with url: novel_tags_path, method: :get, class: "nvx-tagsearch" do %>
+        <label class="nvx-sr-only" for="q">标签名</label>
+        <span class="nvx-tagsearch-input">
+          <%= svg_icon(:search, width: 16, height: 16) %>
+          <%= search_field_tag :q, @query, maxlength: 160, placeholder: "搜索标签", aria: { label: "标签名" } %>
+        </span>
+        <label class="nvx-sr-only" for="category">分区</label>
+        <%= select_tag :category, options_for_select(Novel::TAG_CATEGORIES.invert, @category), include_blank: "全部分区", aria: { label: "分区" } %>
+        <%= submit_tag "筛选", class: "nvx-btn" %>
+      <% end %>
+
+      <% if @tags.any? %>
+        <div class="nvx-chips nvx-tagcloud">
+          <% @tags.each do |tag| %>
+            <%= link_to novels_path(tag: tag.name, category: tag.category),
+                        class: "nvx-chip nvx-chip--tag #{novel_tag_category_class(tag.category)}",
+                        title: Novel::TAG_CATEGORIES[tag.category] do %>
+              <span><%= tag.name %></span>
+              <% if tag.novel_count.to_i.positive? %><span class="nvx-chip-count"><%= tag.novel_count %></span><% end %>
+            <% end %>
+          <% end %>
+        </div>
+
+        <% if @page > 1 || @next_page %>
+          <nav class="nvx-pager" aria-label="标签分页">
+            <%= link_to "上一页", novel_tags_path(category: @category, q: @query, page: @page - 1), class: "nvx-pager-btn" if @page > 1 %>
+            <span class="nvx-pager-now">第 <%= @page %> 页</span>
+            <%= link_to "下一页", novel_tags_path(category: @category, q: @query, page: @next_page), class: "nvx-pager-btn" if @next_page %>
+          </nav>
+        <% end %>
+
+        <details class="nvx-tagdescs">
+          <summary>标签说明</summary>
+          <dl>
+            <% @tags.each do |tag| %>
+              <dt><%= tag.name %></dt>
+              <dd>
+                <%= tag.description.presence || "—" %>
+                <% if CurrentUser.is_admin? %><%= link_to "编辑", edit_novel_tag_path(tag) %><% end %>
+              </dd>
+            <% end %>
+          </dl>
+        </details>
+      <% else %>
+        <p class="nvx-empty">暂无匹配标签。</p>
+      <% end %>
+    </div>
+  </main>
+</div>

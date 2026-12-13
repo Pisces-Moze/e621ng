@@ -3,6 +3,7 @@
 class UsersController < ApplicationController
   respond_to :html, :json
   skip_before_action :api_check
+  skip_before_action :require_site_account, only: %i[new create]
   before_action :logged_in_only, only: %i[edit settings upload_limit update avatar_menu upload_tags]
   before_action :member_only, only: %i[custom_style]
   before_action :janitor_only, only: %i[toggle_uploads disable_uploads fix_counts toggle_karma_free disable_karma_free]
@@ -16,6 +17,7 @@ class UsersController < ApplicationController
     else
       @users = User.search(search_params).includes(:user_status).paginate(params[:page], limit: params[:limit], search_count: params[:search])
       respond_with(@users) do |format|
+        format.html { User.preload_shadow_activity(@users.load) }
         format.json do
           render json: @users.to_json
           expires_in params[:expiry].to_i.days if params[:expiry]
@@ -29,6 +31,14 @@ class UsersController < ApplicationController
       @user = User.includes(:user_status).find(User.name_or_id_to_id_forced(params[:id]))
     else
       @user = User.includes(:user_status, artists: [:tag]).find(User.name_or_id_to_id_forced(params[:id]))
+      if @user.upstream_id && UpstreamCommunityEntry::VERSION_ARCHIVES.key?(params[:history])
+        @history_kind = params[:history]
+        @history = UpstreamCommunityEntry.version_archive(@history_kind)
+                                         .where("#{UpstreamCommunityEntry::VERSION_UPDATER} = ?", @user.upstream_id.to_s)
+        @history = @history.where(upstream_id: ...params[:before].to_s.to_i) if params[:before].present?
+        @history = @history.order(upstream_id: :desc).limit(51).to_a
+        return render :upstream_history
+      end
       @presenter = UserPresenter.new(@user)
 
       if CurrentUser.user.is_staff?
@@ -212,12 +222,14 @@ class UsersController < ApplicationController
     raise User::PrivilegeError, "Already signed in" unless CurrentUser.user.is_logged_out?
     raise User::PrivilegeError, "Signups are disabled" unless Danbooru.config.enable_signups?
     User.transaction do
-      @user = User.new(user_params(:create).merge({ last_ip_addr: request.remote_ip }))
+      ip = request.remote_ip
+      quoted_ip = User.connection.quote("p621-signup:#{ip}")
+      User.connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(#{quoted_ip}, 0))")
+      @user = User.new(user_params(:create).merge(last_ip_addr: ip, signup_ip_addr: ip, enable_safe_mode: true))
       @user.validate_email_format = true
       @user.email_verification_key = User.generate_email_verification_key if Danbooru.config.enable_email_verification?
       if !Danbooru.config.enable_turnstile? || TurnstileVerifier.verify(params["cf-turnstile-response"], request.remote_ip)
-        @user.save
-        if @user.errors.empty?
+        if @user.save
           SessionCreator.new(request, session, cookies, nil, nil).establish(@user)
           if Danbooru.config.enable_email_verification?
             Maintenance::User::EmailConfirmationMailer.confirmation(@user).deliver_now
@@ -245,7 +257,21 @@ class UsersController < ApplicationController
     @user = User.find(CurrentUser.id)
     @user.validate_email_format = true
     check_privilege(@user)
-    @user.update(user_params(:update))
+    attributes = user_params(:update)
+    @user.with_lock do
+      disabling_safe_mode = attributes.key?(:enable_safe_mode) && !ActiveModel::Type::Boolean.new.cast(attributes[:enable_safe_mode])
+      invitation = nil
+      if disabling_safe_mode && !SiteInvitation.safe_mode_authorized?(@user)
+        invitation = SiteInvitation.find_usable_for_update(params[:invite_code])
+        unless invitation
+          @user.errors.add(:enable_safe_mode, "关闭安全模式需要有效、未使用的邀请码。")
+          next
+        end
+      end
+      if @user.update(attributes) && invitation
+        invitation.update!(used_at: Time.current, used_by: @user)
+      end
+    end
     if @user.errors.any?
       flash[:notice] = @user.errors.full_messages.join("; ")
     elsif @user.saved_change_to_bcrypt_password_hash? && CurrentUser.user_session

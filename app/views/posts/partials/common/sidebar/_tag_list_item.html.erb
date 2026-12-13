@@ -1,8 +1,9 @@
+<% search_path = local_assigns[:search_path] || posts_path %>
 <li
   class="tag-list-item tag-<%= tag.category_name %>"
   data-name="<%= u tag.name %>"
   data-category="<%= tag.category_name %>"
-  data-count="<%= tag.post_count %>"
+  data-count="<%= tag.display_post_count %>"
 >
   <a
     class="tag-list-wiki"
@@ -11,15 +12,15 @@
   >?</a>
 
   <% if query.present? %>
-    <a rel="nofollow" href="/posts?tags=<%=u query %>+<%=  u tag.name %>" class="tag-list-inc">+</a>
-    <a rel="nofollow" href="/posts?tags=<%=u query %>+-<%= u tag.name %>" class="tag-list-exl">–</a>
+    <a rel="nofollow" href="<%= search_path %>?<%= { tags: "#{query} #{tag.name}" }.to_query %>" class="tag-list-inc">+</a>
+    <a rel="nofollow" href="<%= search_path %>?<%= { tags: "#{query} -#{tag.name}" }.to_query %>" class="tag-list-exl">–</a>
   <% end %>
 
   <a
     rel="nofollow tag"
     class="tag-list-search"
     <%= "itemprop=author" if tag.category == Tag.categories.artist %>
-    href="<%= posts_path(tags: tag.name) %>"
+    href="<%= search_path %>?<%= { tags: tag.name }.to_query %>"
   >
     <span class="tag-list-name">
       <%= tag.name.tr("_", " ") %>
@@ -29,15 +30,15 @@
     </span>
 
     <%# TODO: Make a "low post count" vs "single post count" %>
-    <% is_underused_tag = tag.post_count <= 1 && tag.category == Tag.categories.general %>
+    <% is_underused_tag = tag.display_post_count <= 1 && tag.category == Tag.categories.general %>
 
     <span
-      data-count="<%= tag.post_count %>"
+      data-count="<%= tag.display_post_count %>"
       class="tag-list-count<%= is_underused_tag ? " low-post-count" : "" %>"
       <% if is_underused_tag %>
         title="New general tag detected. Check the spelling or populate it now."
       <% end %>
-    ><%= TagSetPresenter.post_count_label(tag.post_count) %></span>
+    ><%= TagSetPresenter.post_count_label(tag.display_post_count) %></span>
   </a>
 
   <span class="tag-list-actions">

@@ -1,6 +1,9 @@
 <div id="c-tags">
   <div id="a-index">
-    <%= render "search" %>
+    <header class="directory-heading">
+      <h1>标签</h1>
+      <%= render "search" %>
+    </header>
     <table class="striped">
       <thead>
         <tr>
@@ -12,7 +15,7 @@
       <tbody>
         <% @tags.each do |tag| %>
           <tr>
-            <td><%= tag.post_count %></td>
+            <td><%= tag.display_post_count %></td>
             <td class="category-<%= tag.category %>">
               <% if tag.category == Tag.categories.artist %>
                 <%= link_to("?",  short_artist_path(tag.name)) %>

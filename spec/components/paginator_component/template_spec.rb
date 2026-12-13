@@ -20,6 +20,20 @@ RSpec.describe PaginatorComponent, type: :component do
   end
 
   describe "nav element" do
+    it "carries the page number across the numbered-to-cursor boundary in both directions" do
+      with_request_url "/posts?page=750&tags=woodland" do
+        doc = render_inline(described_class.new(records: make_records(current_page: 750, total_pages: 751)))
+        expect(doc.at_css('[aria-current="page"]').text).to eq("第 750 页")
+        expect(doc.at_css("a#paginator-next")["href"]).to include("page=b200", "page_number=751")
+      end
+      with_request_url "/posts?page=b200&page_number=751&tags=woodland" do
+        doc = render_inline(described_class.new(records: make_records(mode: :sequential_before, current_page: 200)))
+        expect(doc.at_css('[aria-current="page"]').text).to eq("第 751 页")
+        expect(doc.at_css("a#paginator-prev")["href"]).to include("page=750")
+        expect(doc.at_css("a#paginator-next")["href"]).to include("page_number=752")
+      end
+    end
+
     it "has the 'numbered' CSS class in numbered mode" do
       with_request_url "/posts" do
         doc = render_inline(described_class.new(records: make_records(mode: :numbered)))

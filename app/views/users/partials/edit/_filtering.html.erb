@@ -1,38 +1,51 @@
 <!-- Ratings -->
-<settings-group name="ratings">Ratings</settings-group>
+<settings-group name="ratings">评级</settings-group>
 
 <settings-entry group="ratings" class="inline" search="posts display show hide filter mode explicit questionable safe rated rating">
-  <settings-head><%= form.label :enable_safe_mode, "Safe mode" %></settings-head>
+  <settings-head><%= form.label :enable_safe_mode, "安全模式" %></settings-head>
   <settings-body>
-    <%= form.input_field :enable_safe_mode, as: :boolean, class: "st-toggle" %>
-    <%= form.label :enable_safe_mode, "!", class: "st-toggle", role: "switch" %>
+    <% if CurrentSite.safe_mode? %>
+      <span>已开启</span>
+    <% elsif SiteInvitation.safe_mode_authorized?(form.object) %>
+      <%= form.input_field :enable_safe_mode, as: :boolean, class: "st-toggle" %>
+      <%= form.label :enable_safe_mode, "!", class: "st-toggle", role: "switch" %>
+    <% else %>
+      <button type="button" role="switch" aria-checked="true" aria-label="安全模式" popovertarget="safe-mode-invitation">已开启</button>
+      <div id="safe-mode-invitation" popover aria-labelledby="safe-mode-invitation-title" role="dialog">
+        <h3 id="safe-mode-invitation-title">关闭安全模式</h3>
+        <%= label_tag :invite_code, "邀请码" %>
+        <%= password_field_tag :invite_code, nil, autocomplete: "off", spellcheck: false, autofocus: true %>
+        <button type="button" popovertarget="safe-mode-invitation" popovertargetaction="hide">取消</button>
+        <%= button_tag "验证并关闭", name: "user[enable_safe_mode]", value: "0" %>
+      </div>
+    <% end %>
   </settings-body>
   <settings-hint>
-    Only show images rated safe.
+    仅显示评级为「安全」的作品。关闭需要邀请码授权。
   </settings-hint>
 </settings-entry>
 
 
 <!-- Blacklist -->
-<settings-group name="blacklisting">Blacklist</settings-group>
+<settings-group name="blacklisting">黑名单</settings-group>
 
 <settings-entry group="blacklisting" class="bigtext" search="posts blacklist blacklisted filter filtered tags blocked">
-  <settings-head>Blacklisted Tags</settings-head>
+  <settings-head>黑名单标签</settings-head>
   <settings-body>
     <%= form.input_field :blacklisted_tags, label: false, autocomplete: "tag-query", rows: 8 %>
   </settings-body>
   <settings-hint>
-    Put any tag combinations you never want to see here. Each combination should go on a separate line. <a href='/help/blacklist'>View help.</a>
+    把不想看到的标签组合写在这里，每行一组。<a href='/help/blacklist'>查看帮助。</a>
   </settings-hint>
 </settings-entry>
 
 <settings-entry group="blacklisting" class="inline" search="posts blacklist blacklisted filter users comments blips forum">
-  <settings-head>Blacklist Users</settings-head>
+  <settings-head>按用户屏蔽</settings-head>
   <settings-body>
     <%= form.input_field :blacklist_users, as: :boolean, class: "st-toggle" %>
     <%= form.label :blacklist_users, "!", class: "st-toggle", role: "switch" %>
   </settings-body>
   <settings-hint>
-    Hide comments, blips and forum posts from users that have been blacklisted, in addition to posts.
+    除作品外，同时隐藏黑名单用户的评论、动态与论坛回复。
   </settings-hint>
 </settings-entry>

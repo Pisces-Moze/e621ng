@@ -19,24 +19,20 @@ class WikiPagesController < ApplicationController
         end
       end
       format.json do
-        render json: @wiki_pages.to_json
+        render json: @wiki_pages.map(&:reference_json)
         expires_in params[:expiry].to_i.days if params[:expiry]
       end
     end
   end
 
   def show
-    if params[:id] =~ /\A\d+\z/
-      @wiki_page = WikiPage.find(params[:id])
-    else
-      @wiki_page = WikiPage.titled(params[:id])
-    end
+    @wiki_page = find_page
 
     if @wiki_page.present?
       if @wiki_page.parent.present?
         @wiki_redirect = WikiPage.titled(@wiki_page.parent)
       end
-      respond_with(@wiki_page)
+      respond_with(@wiki_page) { |format| format.json { render json: @wiki_page.reference_json } }
     elsif request.format.html?
       redirect_to show_or_new_wiki_pages_path(title: params[:id])
     else
@@ -52,14 +48,10 @@ class WikiPagesController < ApplicationController
   end
 
   def edit
-    if params[:id] =~ /\A\d+\z/
-      @wiki_page = WikiPage.find(params[:id])
-    else
-      @wiki_page = WikiPage.titled(params[:id])
-      if @wiki_page.nil? && request.format.symbol == :html
-        redirect_to show_or_new_wiki_pages_path(title: params[:id])
-        return
-      end
+    @wiki_page = find_page
+    if @wiki_page.nil? && request.format.symbol == :html
+      redirect_to show_or_new_wiki_pages_path(title: params[:id])
+      return
     end
     ensure_can_edit(@wiki_page, CurrentUser.user)
     respond_with(@wiki_page)
@@ -74,14 +66,14 @@ class WikiPagesController < ApplicationController
   end
 
   def update
-    @wiki_page = WikiPage.find(params[:id])
+    @wiki_page = find_page!
     ensure_can_edit(@wiki_page, CurrentUser.user)
     @wiki_page.update(wiki_page_params(:update))
     respond_with(@wiki_page)
   end
 
   def destroy
-    @wiki_page = WikiPage.find(params[:id])
+    @wiki_page = find_page!
     @wiki_page.destroy
     if @wiki_page.errors.none?
       flash[:notice] = "Page destroyed"
@@ -92,7 +84,7 @@ class WikiPagesController < ApplicationController
   end
 
   def revert
-    @wiki_page = WikiPage.find(params[:id])
+    @wiki_page = find_page!
     ensure_can_edit(@wiki_page, CurrentUser.user)
     @version = @wiki_page.versions.find(params[:version_id])
     @wiki_page.revert_to!(@version)
@@ -112,6 +104,14 @@ class WikiPagesController < ApplicationController
   end
 
   private
+
+  def find_page
+    WikiPage.find_reference_number(params[:id]) || WikiPage.titled(params[:id])
+  end
+
+  def find_page!
+    find_page || raise(ActiveRecord::RecordNotFound)
+  end
 
   def ensure_can_edit(page, user)
     return if user.is_staff?

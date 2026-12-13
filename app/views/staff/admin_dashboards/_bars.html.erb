@@ -1,0 +1,23 @@
+<% signed = local_assigns.fetch(:signed, false) %>
+<section class="adm-card">
+  <header class="adm-card-head"><h2><%= title %></h2></header>
+  <div class="adm-card-body">
+    <% if rows.none? { |_, value| value.nonzero? } %>
+      <p class="adm-empty">暂无数据。</p>
+    <% else %>
+      <% scale = rows.map { |_, value| value.abs }.max %>
+      <ul class="adm-chart-bars">
+        <% rows.each do |name, value| %>
+          <% width = (value.abs.to_f / scale * (signed ? 50 : 100)).round(2) %>
+          <li>
+            <span><%= name %></span>
+            <span class="adm-chart-track<%= " is-signed" if signed %>" aria-hidden="true">
+              <span class="adm-chart-bar<%= " is-negative" if value.negative? %>" style="--bar-width: <%= width %>%"></span>
+            </span>
+            <strong><%= signed ? sprintf("%+.2f", value) : number_with_delimiter(value) %></strong>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  </div>
+</section>

@@ -1,0 +1,47 @@
+<% if books.empty? %>
+  <p class="nv-empty">还没有作品，先新建一本吧。</p>
+<% else %>
+  <div class="nv-works">
+    <% books.each do |book| %>
+      <% title = book.draft["title"].presence || book.published_title.presence || "未命名作品" %>
+      <% status = book.review_status %>
+      <article class="nv-work">
+        <%= link_to edit_novel_path(book) do %>
+          <% if book.published_cover_id %>
+            <%= image_tag cover_novel_path(book), alt: "", class: "nv-cover", loading: "lazy" %>
+          <% elsif book.draft_cover_id %>
+            <%= image_tag draft_cover_novel_path(book), alt: "", class: "nv-cover", loading: "lazy" %>
+          <% else %>
+            <span class="nv-cover nv-cover--placeholder"><%= title.first %></span>
+          <% end %>
+        <% end %>
+        <div>
+          <h3><%= link_to title, edit_novel_path(book) %>
+            <span class="nv-status nv-status--<%= status %>"><%= Novel::STATUS.fetch(status, status) %></span>
+          </h3>
+          <p>
+            更新于 <%= book.updated_at.strftime("%Y-%m-%d %H:%M") %>
+            <% if book.published_at %> · 发布于 <%= book.published_at.strftime("%Y-%m-%d") %><% end %>
+          </p>
+          <% if status == "rejected" && book.review_note.present? %>
+            <p>退回原因：<%= truncate(book.review_note, length: 80) %></p>
+          <% end %>
+        </div>
+        <div class="nv-work-ops">
+          <%= link_to(status == "pending" ? "查看送审稿" : "继续写作", edit_novel_path(book), class: "nv-btn nv-btn--primary") %>
+          <% if status == "pending" && CurrentUser.is_admin? %>
+            <%= button_to "审核通过", approve_novel_path(book), method: :post, params: { lock_version: book.lock_version }, class: "nv-btn nv-btn--primary" %>
+          <% end %>
+          <% if book.published_at? %>
+            <%= link_to "查看作品", novel_path(book), class: "nv-btn nv-btn--ghost" %>
+          <% end %>
+          <% unless status == "pending" %>
+            <%= button_to "删除", novel_path(book), method: :delete,
+                  form: { data: { confirm: "确定删除《#{title}》吗？作品将移入回收站，管理员可以恢复。", nv_delete: true } },
+                  class: "nv-btn nv-btn--danger" %>
+          <% end %>
+        </div>
+      </article>
+    <% end %>
+  </div>
+<% end %>

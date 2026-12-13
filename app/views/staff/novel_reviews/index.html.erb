@@ -1,0 +1,22 @@
+<% content_for(:page_title) { "小说审核" } %>
+<% if CurrentUser.is_admin? %><p><%= link_to "已删除小说", staff_deleted_novels_path %></p><% end %>
+<section class="adm-card">
+  <div class="adm-card-body adm-table-wrap">
+  <% if @novels.empty? %>
+    <p>暂无待审核稿件。</p>
+  <% else %>
+    <table>
+      <thead><tr><th scope="col">书名</th><th scope="col">作者</th><th scope="col">送审时间</th></tr></thead>
+      <tbody>
+        <% @novels.each do |novel| %>
+          <tr>
+            <td><%= link_to novel.draft["title"], staff_novel_review_path(novel) %></td>
+            <td><%= novel.author.name %></td>
+            <td><%= tag.time novel.submitted_at.strftime("%Y-%m-%d %H:%M %Z"), datetime: novel.submitted_at.iso8601 %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+  </div>
+</section>

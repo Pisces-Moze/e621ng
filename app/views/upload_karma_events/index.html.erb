@@ -24,7 +24,7 @@
             <td><%= format("%+d", event.delta) %> (<%= event.balance %>)</td>
             <td>
               <% if event.post_id.present? %>
-                <%= link_to "post ##{event.post_id}", post_path(event.post_id) %>
+                <%= link_to "post ##{event.post_id}", catalog_post_path(event.post_id) %>
                 <%= link_to "»", upload_karma_events_path(search: params[:search].merge(post_id: event.post_id)) %>
               <% end %>
             </td>

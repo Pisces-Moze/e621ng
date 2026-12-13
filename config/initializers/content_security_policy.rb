@@ -28,8 +28,9 @@ Rails.application.configure do
     policy.frame_ancestors :none
     policy.frame_src   "https://challenges.cloudflare.com"
     policy.font_src    :self
-    policy.img_src     :self, :data, "static1.e621.net", "static1.e926.net", "rv.e621.net"
+    policy.img_src     :self, :data, :blob, "static1.e621.net", "static1.e926.net", "rv.e621.net"
     policy.child_src   :none
+    policy.worker_src  :self
     policy.form_action :self, "discord.e621.net", "discord.com"
     # Specify URI for violation reports
     # policy.report_uri "/csp-violation-report-endpoint"

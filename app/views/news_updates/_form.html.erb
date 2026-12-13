@@ -1,4 +1,4 @@
 <%= custom_form_for(@news_update) do |f| %>
-  <%= f.input :message, as: :dtext, allow_color: true %>
-  <%= f.button :submit, "Submit" %>
+  <%= f.input :message, as: :dtext, label: "公告正文", allow_color: true %>
+  <%= f.button :submit, "保存公告" %>
 <% end %>

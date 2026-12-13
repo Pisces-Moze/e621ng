@@ -99,7 +99,7 @@ module PostIndex
     def import(options = {})
       batch_size = options[:batch_size] || 1000
 
-      relation = all
+      relation = all.includes(:upstream_mirror_post)
       relation = relation.where("id >= ?", options[:from]) if options[:from]
       relation = relation.where("id <= ?", options[:to])   if options[:to]
       relation = relation.where(options[:query])           if options[:query]
@@ -295,14 +295,14 @@ module PostIndex
 
     {
       created_at:               created_at,
-      updated_at:               updated_at,
+      updated_at:               display_updated_at,
       commented_at:             last_commented_at,
       comment_bumped_at:        last_comment_bumped_at,
       noted_at:                 last_noted_at,
       id:                       id,
-      up_score:                 up_score,
-      down_score:               down_score,
-      score:                    score,
+      up_score:                 display_up_score,
+      down_score:               display_down_score,
+      score:                    display_score,
       hotness:                  hotness,
       fav_count:                options.key?(:fav_count) ? options[:fav_count] : fav_count,
       tag_count:                tag_count,
@@ -318,7 +318,7 @@ module PostIndex
       tag_count_invalid:        tag_count_invalid,
       tag_count_lore:           tag_count_lore,
 
-      comment_count:            options[:comment_count] || comment_count,
+      comment_count:            (options[:comment_count] || comment_count) + (display_comment_count - comment_count),
       file_size:                file_size,
       parent:                   parent_id,
       pools:                    options[:pools]      || ::Pool.where("post_ids @> ARRAY[?]::int[]", id).pluck(:id),
@@ -355,7 +355,8 @@ module PostIndex
       status_locked:            is_status_locked,
       flagged:                  is_flagged,
       pending:                  is_pending,
-      deleted:                  is_deleted,
+      deleted:                  is_deleted || (upstream_mirror_post.present? &&
+                                  upstream_mirror_post.upstream_state != "available" && upstream_mirror_post.cached_at.nil?),
       has_children:             has_children,
       has_pending_replacements: options.key?(:has_pending_replacements) ? options[:has_pending_replacements] : replacements.pending.any?,
       artverified:              options.key?(:artverified) ? options[:artverified] : uploader_linked_artists.any?,

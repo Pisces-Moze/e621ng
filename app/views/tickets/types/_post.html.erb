@@ -5,10 +5,10 @@
       <%= render(component) %>
     </div>
   <% else %>
-    <div class="ticket-display-section"><%= link_to "Post ##{post.id}", post_path(post) %></div>
+    <div class="ticket-display-section"><%= link_to "Post ##{post.id}", catalog_post_path(post) %></div>
   <% end %>
 <% else %>
   <div class="ticket-display-section">
-    <span class="text-error"><%= link_to "Post ##{@ticket.disp_id}", post_path(id: @ticket.disp_id) %> not found</span>
+    <span class="text-error"><%= link_to "Post ##{@ticket.disp_id}", catalog_post_path(id: @ticket.disp_id) %> not found</span>
   </div>
 <% end %>

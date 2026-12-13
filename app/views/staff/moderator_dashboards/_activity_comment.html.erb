@@ -12,7 +12,7 @@
     <% @dashboard.comments.each do |activity| %>
       <tr>
         <td>
-          <%= link_to activity.comment.body, post_path(activity.comment.post_id) %>
+          <%= link_to activity.comment.body, catalog_post_path(activity.comment.post_id) %>
           <% if activity.comment.is_hidden? %>
             <span class="inactive">(hidden)</span>
           <% end %>

@@ -1,6 +1,6 @@
 <div id="c-users"><div id="a-toggle-uploads">
-  <h1>Disable <%= @presenter.name %>'s Uploads</h1>
-  <p>To disable this user's uploads, you must provide a reason to be added to a staff note.</p>
+  <h1>停用 <%= @presenter.name %> 的上传权限</h1>
+  <p>要停用该用户的上传权限，必须填写理由，理由会记录到站务备注中。</p>
   <div class="new-staff-note">
     <%= render "staff_notes/partials/new", user: @user, staff_note: (@staff_note ||= StaffNote.new(user_id: @user.id)), hidden: false, url: disable_uploads_user_path(@user), required: true %>
   </div>
@@ -9,5 +9,5 @@
 <%= render "secondary_links" %>
 
 <% content_for(:page_title) do %>
-  Disable <%= @presenter.name %>'s Uploads
+  停用 <%= @presenter.name %> 的上传权限
 <% end %>

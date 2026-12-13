@@ -1,0 +1,150 @@
+zh-CN:
+  date:
+    formats:
+      default: "%Y-%m-%d"
+      short: "%-m月%-d日"
+      long: "%Y年%-m月%-d日"
+    day_names: [星期日, 星期一, 星期二, 星期三, 星期四, 星期五, 星期六]
+    abbr_day_names: [周日, 周一, 周二, 周三, 周四, 周五, 周六]
+    month_names: [~, 一月, 二月, 三月, 四月, 五月, 六月, 七月, 八月, 九月, 十月, 十一月, 十二月]
+    abbr_month_names: [~, 一月, 二月, 三月, 四月, 五月, 六月, 七月, 八月, 九月, 十月, 十一月, 十二月]
+    order: [year, month, day]
+  time:
+    formats:
+      default: "%Y年%-m月%-d日 %H:%M"
+      short: "%-m月%-d日 %H:%M"
+      long: "%Y年%-m月%-d日 %H:%M:%S"
+    am: 上午
+    pm: 下午
+  datetime:
+    distance_in_words:
+      half_a_minute: 半分钟
+      less_than_x_seconds: "不到 %{count} 秒"
+      x_seconds: "%{count} 秒"
+      less_than_x_minutes: "不到 %{count} 分钟"
+      x_minutes: "%{count} 分钟"
+      about_x_hours: "约 %{count} 小时"
+      x_days: "%{count} 天"
+      about_x_months: "约 %{count} 个月"
+      x_months: "%{count} 个月"
+      about_x_years: "约 %{count} 年"
+      over_x_years: "超过 %{count} 年"
+      almost_x_years: "接近 %{count} 年"
+  helpers:
+    select:
+      prompt: 请选择
+    submit:
+      create: 创建
+      submit: 保存
+      update: 保存修改
+  errors:
+    format: "%{attribute}%{message}"
+    messages:
+      accepted: 必须接受
+      blank: 不能为空
+      confirmation: "与%{attribute}不一致"
+      empty: 不能为空
+      even: 必须为偶数
+      exclusion: 不可使用
+      greater_than: "必须大于 %{count}"
+      greater_than_or_equal_to: "必须大于或等于 %{count}"
+      inclusion: 不在可选范围内
+      invalid: 格式无效
+      less_than: "必须小于 %{count}"
+      less_than_or_equal_to: "必须小于或等于 %{count}"
+      model_invalid: "验证失败：%{errors}"
+      not_a_number: 必须为数字
+      not_an_integer: 必须为整数
+      odd: 必须为奇数
+      other_than: "不能为 %{count}"
+      present: 必须留空
+      required: 必须填写
+      taken: 已被使用
+      too_long: "过长（最多 %{count} 个字符）"
+      too_short: "过短（至少 %{count} 个字符）"
+      wrong_length: "长度必须为 %{count} 个字符"
+  activerecord:
+    attributes:
+      user:
+        name: 用户名
+        email: 邮箱
+        password: 密码
+        password_confirmation: 确认密码
+        old_password: 当前密码
+        time_zone: 时区
+        avatar_id: 头像作品 ID
+        profile_about: 个人简介
+        profile_artinfo: 画师信息
+        blacklisted_tags: 黑名单标签
+        blacklist_users: 按用户屏蔽
+        favorite_tags: 常用标签
+        per_page: 每页作品数
+        comment_threshold: 评论分数阈值
+        default_image_size: 默认图片尺寸
+        enable_safe_mode: 安全模式
+        enable_keyboard_navigation: 启用键盘快捷键
+        enable_auto_complete: 启用自动补全
+        disable_responsive_mode: 禁用响应式布局
+        receive_email_notifications: 私信邮件通知
+        disable_user_dmails: 停用私信
+        show_hidden_comments: 显示隐藏评论
+        hide_comments: 隐藏评论区
+        description_collapsed_initially: 折叠描述
+        show_post_statistics: 显示统计信息
+        enable_privacy_mode: 隐藏收藏
+        enable_compact_uploader: 精简上传器
+        custom_style: 自定义 CSS
+        forum_notification_dot: 论坛活动提示点
+      post:
+        description: 描述
+        rating: 分级
+        source: 来源
+        tag_string: 标签
+      artist:
+        name: 作者名
+      tag:
+        name: 标签名
+      forum_topic:
+        title: 标题
+      forum_post:
+        body: 正文
+      comment:
+        body: 评论内容
+      blip:
+        body: 正文
+      dmail:
+        title: 标题
+        body: 正文
+      pool:
+        name: 图集名称
+        description: 描述
+        category: 分类
+      post_set:
+        name: 收藏夹名称
+        shortname: 短名称
+        description: 描述
+        is_public: 公开
+      artist_url:
+        url: 网址
+      tag_alias:
+        antecedent_name: 原标签
+        consequent_name: 目标标签
+        reason: 理由
+      tag_implication:
+        antecedent_name: 原标签
+        consequent_name: 目标标签
+        reason: 理由
+      bulk_update_request:
+        script: 脚本
+        title: 标题
+        reason: 理由
+      ticket:
+        claim_id: 认领人
+        content: 内容
+    errors:
+      models:
+        ticket:
+          attributes:
+            report_reason:
+              format: "%{message}"
+              blank: 请选择工单类别

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>p6+</title>
+  <%= csrf_meta_tags %>
+  <%= render "layouts/pwa" %>
+  <% build_stamp = %w[feed.js feed.css overrides.css].filter_map do |name|
+       file = Rails.public_path.join("p6-douyin", name)
+       file.mtime.to_i if file.exist?
+     end.max || 0 %>
+  <%= stylesheet_link_tag "/p6-douyin/feed.css?v=#{build_stamp}" %>
+  <%= stylesheet_link_tag "/p6-douyin/overrides.css?v=#{build_stamp}" %>
+  <style>
+    .profiler-results { display: none !important; }
+    #p6-first-preview {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: #000;
+    }
+    #p6-first-preview img { width: 100%; height: 100%; object-fit: contain; }
+  </style>
+  <%= javascript_include_tag "/p6-douyin/feed.js?v=#{build_stamp}", type: "module", nonce: true %>
+</head>
+<body>
+  <%= tag.div id: "app", data: { routes: {
+    channel: @channel, feed: p6_feed_path(view: "douyin", early: "1"), dwell: recommendation_dwell_path,
+    home: p6_path, upload: new_upload_path, messages: dmails_path, profile: (CurrentUser.user.is_logged_in? ? user_path(CurrentUser.user) : new_session_path),
+    editProfile: (CurrentUser.user.is_logged_in? ? edit_user_path(CurrentUser.user) : new_session_path), settings: settings_users_path, favorites: favorites_path,
+    help: local_help_guide_path, discoverUsers: users_path, contact: contact_path,
+    blips: blips_path(search: { creator_id: CurrentUser.id }),
+    profilePanel: (CurrentUser.id ? p6_profile_path(CurrentUser.id) : new_session_path),
+    initialProfile: (p6_profile_path(params[:profile]) if params[:profile].to_s.match?(/\A(?:artist-)?[0-9]+\z/)),
+    comments: comments_path(format: :json),
+  } } do %>
+    <div id="p6-first-preview">
+      <p role="status" style="color:white;text-align:center;font-size:16px">正在加载 p6+…</p>
+    </div>
+  <% end %>
+  <% if params[:profile].blank? && @channel.in?(%w[recommended hot]) %>
+    <script nonce="<%= content_security_policy_nonce %>">
+      {
+        const root = document.getElementById("app");
+        const preview = document.getElementById("p6-first-preview");
+        const routes = JSON.parse(root.dataset.routes);
+        const url = new URL(routes.feed, location.origin);
+        url.searchParams.set("channel", routes.channel);
+        url.searchParams.set("page", "1");
+        fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" })
+          .then(response => response.ok ? response.json() : null)
+          .then(feed => {
+            const poster = feed?.items?.[0]?.video?.poster;
+            if (!poster || !preview.isConnected) return;
+            const image = new Image();
+            image.alt = "首个作品预览";
+            image.fetchPriority = "high";
+            image.onload = () => {
+              if (preview.isConnected) preview.replaceChildren(image);
+            };
+            image.src = poster;
+          })
+          .catch(() => {});
+      }
+    </script>
+  <% end %>
+  <noscript>请启用 JavaScript 浏览 p6+。</noscript>
+</body>
+</html>

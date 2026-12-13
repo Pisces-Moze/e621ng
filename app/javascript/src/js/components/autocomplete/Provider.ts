@@ -79,7 +79,7 @@ class RenderUtilities {
       case "artist":
         return `/artists/${item.id}`;
       case "wiki_page":
-        return `/wiki_pages/${item.id}`;
+        return `/wiki_pages/${item.public_id ?? item.id}`;
       case "tag":
         return "/posts?tags=" + encodeURIComponent(item.name);
       default:

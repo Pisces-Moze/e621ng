@@ -10,6 +10,6 @@
     <span class="takedown-post-action"><%= action.capitalize %></span>
   </label>
   <span class="takedown-post-status<%= " takedown-post-#{status_class}" if status_class %>">
-    <%= link_to("post ##{post_id}", post_id ? post_path(post_id) : "#") %>
+    <%= link_to("post ##{post_id}", post_id ? catalog_post_path(post_id) : "#") %>
   </span>
 </div>

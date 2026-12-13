@@ -14,6 +14,18 @@ RSpec.describe PostsController do
     # transactions returning IDs that no longer exist in the DB.
     before { allow(Post).to receive(:tag_match).and_return(Post.all) }
 
+    it "renders a prefetched page without starting an upstream refresh or recording a visit" do
+      sign_in_as create(:user)
+      allow(UpstreamMirror::Client).to receive(:enabled?).and_return(true)
+      expect(UpstreamMirrorSetting).not_to receive(:record_mirror_visit!)
+      expect(UpstreamMirror::Client).not_to receive(:new)
+      expect(SearchTrendHourly).not_to receive(:record_query!)
+      expect(RecommendationSearch).not_to receive(:record!)
+
+      get posts_path(tags: "woodland"), headers: { "X-Gallery-Prefetch" => "1" }
+      expect(response).to have_http_status(:ok)
+    end
+
     it "returns 200 for anonymous" do
       get posts_path
       expect(response).to have_http_status(:ok)
@@ -195,14 +207,63 @@ RSpec.describe PostsController do
     let(:post) { create(:post) }
 
     it "returns 200 for an existing post" do
+      sign_in_as create(:user)
       get post_path(post)
       expect(response).to have_http_status(:ok)
     end
 
     it "returns a JSON body containing the post id" do
+      sign_in_as create(:user)
       get post_path(post, format: :json)
       expect(response).to have_http_status(:ok)
-      expect(response.parsed_body).to include("id" => post.id)
+      expect(response.parsed_body).to include("id" => post.catalog_id)
+    end
+
+    it "keeps the next button and skips a page of hidden posts in gallery order" do
+      sign_in_as create(:user)
+      allow(UpstreamMirror::Client).to receive(:enabled?).and_return(false)
+      other = create(:post)
+      hidden = create(:post)
+      allow(hidden).to receive(:visible?).and_return(false)
+      query = Post.tag_match("order:hot")
+      allow(Post).to receive(:tag_match).with("order:hot").and_return(query)
+      allow(query).to receive(:paginate_posts).with(1, limit: 1).and_return([post])
+      allow(query).to receive(:paginate_posts).with(2, limit: 1).and_return([hidden])
+      allow(query).to receive(:paginate_posts).with(3, limit: 1).and_return([other])
+
+      get post_path(post, q: "order:hot", browse_page: 1, browse_limit: 1)
+      expect(response).to have_http_status(:ok)
+      link = Nokogiri::HTML(response.body).at_css("#nav-links-top a[rel~='next']")
+      expect(link.text).to include("下一张")
+      get link["href"]
+      expect(response).to have_http_status(:ok)
+      expect(Nokogiri::HTML(response.body).at_css("#image-container")["data-id"]).to eq(other.id.to_s)
+      continuation = Nokogiri::HTML(response.body).at_css("#nav-links-top a[rel~='prev']")
+      expect(continuation["href"]).to include("browse_page=3")
+    end
+
+    it "keeps the mirror's default sort out of the search when advancing through the gallery" do
+      sign_in_as create(:user)
+      other = create(:post)
+      allow(UpstreamMirror::Client).to receive(:enabled?).and_return(true)
+      allow_any_instance_of(PostsController).to receive(:refresh_native_catalog)
+      allow_any_instance_of(PostsController).to receive(:prepare_mirrored_post)
+      allow(Post).to receive(:tag_match).and_call_original
+      query = Post.where(id: [post.id, other.id]).order(:id)
+      allow(Post).to receive(:tag_match).with("woodland order:created").and_return(query)
+
+      get posts_path(tags: "woodland", limit: 1)
+      expect(response).to have_http_status(:ok)
+      thumbnail = Nokogiri::HTML(response.body).at_css(".posts-container a.thm-link")
+      expect(Rack::Utils.parse_query(URI.parse(thumbnail["href"]).query)).to include("q" => "woodland", "browse_order" => "created")
+      get thumbnail["href"]
+      expect(response).to have_http_status(:ok)
+      link = Nokogiri::HTML(response.body).at_css("#nav-links-top a[rel~='next']")
+      get link["href"]
+      expect(response).to have_http_status(:ok)
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("#image-container")["data-id"]).to eq([post.id, other.id].max.to_s)
+      expect(page.at_css("#tags").text.strip).to eq("woodland")
     end
 
     it "returns 404 for a non-existent post" do
@@ -416,11 +477,14 @@ RSpec.describe PostsController do
     let(:post) { create(:post) }
 
     it "returns 200 for an existing post" do
+      sign_in_as create(:user)
       get show_seq_post_path(post)
       expect(response).to have_http_status(:ok)
+      expect(response.body).to include('id="image-container"', "v_posts_show-seq")
     end
 
     it "returns a JSON body containing the post id" do
+      sign_in_as create(:user)
       get show_seq_post_path(post, format: :json)
       expect(response).to have_http_status(:ok)
       expect(response.parsed_body).to include("id" => post.id)

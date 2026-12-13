@@ -29,14 +29,14 @@
     </div>
 
     <div class="list-of-comments">
-      <% if comments.empty? %>
+      <% if comments.empty? && post.upstream_mirror_post&.upstream_comments.blank? %>
         <% if post.last_commented_at.present? %>
           <p>There are no visible comments.</p>
         <% else %>
           <p>There are no comments.</p>
         <% end %>
       <% else %>
-        <%= render partial: "comments/partials/show/comment", collection: comments, locals: { post: post } %>
+        <%= render "comments/partials/index/mixed", comments: comments, post: post %>
       <% end %>
     </div>
   <% end %>

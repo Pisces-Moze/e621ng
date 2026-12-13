@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class Tag < ApplicationRecord
+  include UpstreamReferenceNumber
+
   has_one :wiki_page, :foreign_key => "title", :primary_key => "name"
   has_one :artist, :foreign_key => "name", :primary_key => "name"
   has_one :antecedent_alias, -> {active}, :class_name => "TagAlias", :foreign_key => "antecedent_name", :primary_key => "name"
@@ -81,12 +83,16 @@ class Tag < ApplicationRecord
     # user-facing. The only reasonable use case is a background job that is fixing post counts
     # for tags that have drifted out of sync.
     def post_count_from_db
-      Post.undeleted.sql_raw_tag_match(name).count
+      Post.undeleted.where.missing(:upstream_mirror_post).sql_raw_tag_match(name).count
     end
 
     def fix_post_count
       update_column(:post_count, post_count_from_db)
     end
+  end
+
+  def display_post_count
+    post_count.to_i + (has_attribute?(:mirrored_post_count) ? mirrored_post_count.to_i : 0)
   end
 
   module CategoryMethods
@@ -364,7 +370,7 @@ class Tag < ApplicationRecord
       end
 
       if params[:hide_empty].nil? || params[:hide_empty].to_s.truthy?
-        q = q.where("post_count > 0")
+        q = q.where("tags.post_count > 0 OR tags.mirrored_post_count > 0")
       end
 
       if params[:has_wiki].to_s.truthy?
@@ -391,7 +397,7 @@ class Tag < ApplicationRecord
       when "id_desc", "date"
         q = q.order(id: :desc)
       else
-        q = q.order(post_count: :desc, name: :asc)
+        q = q.order(Arel.sql("(tags.post_count + tags.mirrored_post_count) DESC"), name: :asc)
       end
 
       q

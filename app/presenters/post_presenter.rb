@@ -86,7 +86,7 @@ class PostPresenter < Presenter
         codec: "video/#{@post.file_ext}",
         url: @post.file_url,
       }]
-    elsif user.default_image_size == "large" && @post.video_sample_list[:samples].any?
+    elsif default_image_size(user) == "large" && @post.video_sample_list[:samples].any?
       # sample videos
       sample = @post.video_sample_list[:samples].values.last
       [{
@@ -99,7 +99,7 @@ class PostPresenter < Presenter
 
       original = @post.video_sample_list[:original]
       output.push({ # Original first: don't show 1080 variant unless the device can't play it
-        codec: "video/#{@post.file_ext}" + (original.key?(:codec) ? "; codecs=#{original[:codec]}" : ""),
+        codec: "video/#{@post.file_ext}" + (original[:codec].present? ? "; codecs=#{original[:codec]}" : ""),
         url: original[:url],
       })
 
@@ -165,14 +165,13 @@ class PostPresenter < Presenter
   end
 
   def has_sequential_navigation?(params)
-    return false if TagQuery.has_metatag?(params[:q], "order")
     return false if params[:pool_id].present? || params[:post_set_id].present?
     true
   end
 
   def default_image_size(user)
     return "original" if @post.force_original_size?
-    return "fit" if user.default_image_size == "large" && !@post.allow_sample_resize?
+    return "fit" if user.default_image_size == "large" && (@post.upstream_mirror_post || !@post.allow_sample_resize?)
     user.default_image_size
   end
 

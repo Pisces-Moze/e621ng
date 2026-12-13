@@ -1,11 +1,14 @@
 # frozen_string_literal: true
 
 class HealthController < ApplicationController
+  skip_before_action :require_site_account, only: :index
+
   def index
     if drain_file.exist?
       render plain: "Service Unavailable", status: 503
       return
     end
+    return render plain: "OK" if CurrentUser.user.is_logged_out?
 
     parts = ["OK"]
     parts << Danbooru.config.server_name if Danbooru.config.server_name.present?

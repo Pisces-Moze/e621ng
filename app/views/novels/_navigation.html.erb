@@ -1,0 +1,38 @@
+<% content_for(:html_header) do %>
+  <%= novel_stylesheet_tag %>
+  <%= novel_cover_script_tag if %w[edit update].include?(action_name) %>
+<% end %>
+<header class="nv-header">
+  <%= link_to novels_path, class: "nv-logo" do %>
+    <span class="nv-logo-mark"><img src="/favicon-96x96.png" alt="" width="32" height="32" decoding="async"></span>
+    <span class="nv-logo-text">小说<small>p621 novel</small></span>
+  <% end %>
+
+  <nav class="nv-nav" aria-label="小说导航">
+    <%= link_to "书城", novels_path, class: "nv-nav-item",
+                aria: { current: ("page" if controller_name == "novels" && action_name == "index" && params[:sort].blank?) } %>
+    <%= link_to "排行榜", novels_path(sort: "reads"), class: "nv-nav-item",
+                aria: { current: ("page" if params[:sort].present? && params[:sort] != "latest") } %>
+    <%= link_to "推荐", recommendation_entry_path(recommendations_novels_path), class: "nv-nav-item",
+                aria: { current: ("page" if action_name == "recommendations") } %>
+    <%= link_to "标签", novel_tags_path, class: "nv-nav-item" %>
+    <%= link_to "书架", shelf_novels_path, class: "nv-nav-item",
+                aria: { current: ("page" if %w[shelf favorites].include?(action_name)) } %>
+    <%= link_to "作家专区", writer_zone_novels_path, class: "nv-nav-item",
+                aria: { current: ("page" if %w[writer_zone mine edit].include?(action_name)) } %>
+    <% if CurrentUser.is_admin? || CurrentUser.is_approver? %>
+      <%= link_to "审核", staff_novel_reviews_path, class: "nv-nav-item" %>
+    <% end %>
+  </nav>
+
+  <%= form_with url: novels_path, method: :get, role: "search", class: "nv-search-form" do %>
+    <span class="nv-search-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.6-3.6"></path>
+      </svg>
+    </span>
+    <%= search_field_tag :q, params[:q], placeholder: "搜索书名 / 简介", class: "nv-search",
+                         aria: { label: "搜索小说" }, maxlength: 100 %>
+    <%= submit_tag "搜索", class: "nv-search-submit" %>
+  <% end %>
+</header>

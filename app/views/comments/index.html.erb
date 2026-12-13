@@ -1,10 +1,10 @@
 <div id="c-comments">
   <div id="a-index">
-    <h1>Comments</h1>
-
-    <%= render partial: "application/blacklist_inline" %>
-
-    <%= render "search" %>
+    <header class="directory-heading">
+      <h1>Comments</h1>
+      <%= render partial: "application/blacklist_inline" %>
+      <%= render "search" %>
+    </header>
     <% if params[:group_by] == "post" %>
       <%= render "index_by_post" %>
     <% else %>

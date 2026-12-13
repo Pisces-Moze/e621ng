@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class WikiPage < ApplicationRecord
+  include UpstreamReferenceNumber
+
   class RevertError < Exception; end
 
   before_validation :normalize_title

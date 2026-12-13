@@ -1,0 +1,29 @@
+<% content_for(:page_title) { "已删除小说" } %>
+<section class="adm-card">
+  <div class="adm-card-body adm-table-wrap">
+    <% if @novels.empty? %>
+      <p>暂无已删除小说。</p>
+    <% else %>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">书名</th>
+            <th scope="col">作者</th>
+            <th scope="col">删除时间</th>
+            <th scope="col">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @novels.each do |novel| %>
+            <tr>
+              <td><%= novel.title %></td>
+              <td><%= novel.author.name %></td>
+              <td><%= tag.time novel.deleted_at.strftime("%Y-%m-%d %H:%M %Z"), datetime: novel.deleted_at.iso8601 %></td>
+              <td><%= button_to "恢复", staff_deleted_novel_path(novel), method: :patch, class: "adm-btn adm-btn-primary" %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% end %>
+  </div>
+</section>

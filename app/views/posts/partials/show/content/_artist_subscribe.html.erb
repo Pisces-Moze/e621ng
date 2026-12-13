@@ -13,7 +13,12 @@
                         data: { count: subscriber_count, tag: tag.name } %>
       </div>
       <div class="subscribe-banner-name">
-        <%= link_to short_artist_path(tag.name), class: "tag-type-#{tag.category}" do %>
+        <% artist_url = if post.upstream_mirror_post
+                          "https://e621.net/artists?#{URI.encode_www_form("search[name]" => tag.name)}"
+                        else
+                          short_artist_path(tag.name)
+                        end %>
+        <%= link_to artist_url, class: "tag-type-#{tag.category}", rel: "noreferrer" do %>
           <%= tag.name %>
           <% if post.uploader_linked_artists.include?(tag.name) %>
             <%= svg_icon(:chexagon, class: "chexagon", title: "Uploaded by the artist") %>

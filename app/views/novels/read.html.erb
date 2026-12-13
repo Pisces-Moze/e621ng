@@ -1,0 +1,167 @@
+<% content_for(:page_title) { "#{@section_title} - #{@novel.title}" } %>
+<% content_for(:html_header) do %>
+  <script nonce="<%= content_security_policy_nonce %>">
+    (function () {
+      var SIZES = ["sm", "md", "lg", "xl"];
+      function current() {
+        var v = localStorage.getItem("nv_reader_size");
+        return SIZES.indexOf(v) >= 0 ? v : "md";
+      }
+      function paint() {
+        var size = current();
+        document.querySelectorAll(".nv-prose").forEach(function (el) { el.setAttribute("data-size", size); });
+      }
+      function step(delta) {
+        var i = SIZES.indexOf(current());
+        i = Math.min(SIZES.length - 1, Math.max(0, i + delta));
+        localStorage.setItem("nv_reader_size", SIZES[i]);
+        paint();
+      }
+      document.addEventListener("click", function (event) {
+        var btn = event.target.closest("[data-reader-action]");
+        if (!btn) return;
+        var action = btn.getAttribute("data-reader-action");
+        if (action === "larger") step(1);
+        else if (action === "smaller") step(-1);
+        else { localStorage.removeItem("nv_reader_size"); paint(); }
+      });
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", paint);
+      else paint();
+    })();
+  </script>
+  <script nonce="<%= content_security_policy_nonce %>">
+    (function () {
+      function initProgress() {
+        var bar = document.getElementById("nvx-progress-bar");
+        if (!bar) return;
+        function paintProgress() {
+          var doc = document.documentElement;
+          var max = doc.scrollHeight - window.innerHeight;
+          var ratio = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+          bar.style.transform = "scaleX(" + ratio + ")";
+        }
+        window.addEventListener("scroll", paintProgress, { passive: true });
+        window.addEventListener("resize", paintProgress);
+        paintProgress();
+      }
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initProgress);
+      else initProgress();
+    })();
+  </script>
+<% end %>
+<% prev_chapter = @chapter > 1 ? @chapters.fetch(@chapter - 2) : nil %>
+<% next_chapter = @chapter < @chapters.size ? @chapters.fetch(@chapter) : nil %>
+<div class="nvx-app nvx-read">
+  <%= render "readbar", back_path: novel_path(@novel), title: @novel.title, right_path: novel_path(@novel), right_label: "目录" %>
+
+  <main class="nvx-main">
+    <div class="nvx-reading">
+      <header class="nvx-readhead">
+        <div class="nvx-readhead-cover">
+          <% if @novel.published_cover_id %>
+            <%= image_tag cover_novel_path(@novel), alt: "", width: 160, height: 225 %>
+          <% else %>
+            <span class="nvx-cover-ph"><%= @novel.title.first %></span>
+          <% end %>
+        </div>
+
+        <h1><%= link_to @novel.title, novel_path(@novel) %></h1>
+        <p>
+          <% author_url = @novel.published_data["author_url"].to_s.strip %>
+          <% if author_url.present? && Novel.valid_author_url?(author_url) %>
+            <%= link_to @novel.author.pretty_name, author_url, target: "_blank", rel: "noopener noreferrer nofollow", class: "nvx-readhead-author nvx-author-link", title: "打开作者主页" %>
+          <% else %>
+            <span class="nvx-readhead-author"><%= @novel.author.pretty_name %></span>
+          <% end %>
+        </p>
+        <p class="nvx-readhead-meta">
+          <span><%= number_with_delimiter(@novel.published_data.fetch("word_count", 0)) %> 字</span>
+          <span>第 <%= @chapter %> / <%= @chapters.size %> 章</span>
+          <span><%= number_with_delimiter(@stats.first) %> 人阅读</span>
+        </p>
+
+        <% if @novel.tag_groups.any? %>
+          <div class="nvx-readhead-tags">
+            <% @novel.tag_groups.flat_map { |category, names| names.map { |name| [name, category] } }.first(8).each do |name, category| %>
+              <%= link_to name, novels_path(tag: name, category: category), class: "nvx-chip nvx-chip--tag #{novel_tag_category_class(category)}", title: Novel::TAG_CATEGORIES[category] %>
+            <% end %>
+          </div>
+        <% end %>
+
+        <div class="nvx-readhead-synopsis nvx-readhead-synopsis--clamp"><%= raw NovelMarkdown.render_synopsis(@novel.published_data) %></div>
+
+        <div class="nvx-statbar">
+          <span>阅读 <b><%= number_with_delimiter(@stats.first) %></b></span>
+          <span>收藏 <b><%= @favorites_count %></b></span>
+          <span>评论 <b><%= @novel.comments.count %></b></span>
+        </div>
+      </header>
+
+      <article class="nvx-article">
+        <div class="nvx-article-tools" aria-label="阅读工具">
+          <%= link_to "目录", novel_path(@novel), class: "nvx-btn nvx-btn-ghost" %>
+          <button type="button" class="nvx-btn" data-reader-action="smaller" aria-label="减小字号">A−</button>
+          <button type="button" class="nvx-btn" data-reader-action="larger" aria-label="增大字号">A+</button>
+          <button type="button" class="nvx-btn nvx-btn-ghost" data-reader-action="reset" aria-label="重置字号">重置</button>
+          <% if @novel.author_id == CurrentUser.id %>
+            <%= link_to "编辑作品", edit_novel_path(@novel), class: "nvx-btn nvx-btn-ghost" %>
+          <% end %>
+        </div>
+
+        <h2 class="nvx-chapter-title"><%= @section_title %></h2>
+
+        <div class="nv-prose nvx-prose"><%= raw @section_html %></div>
+
+        <nav class="nvx-chapter-nav" aria-label="章节导航">
+          <% if prev_chapter %>
+            <%= link_to read_novel_path(@novel, chapter: prev_chapter.fetch("id")) do %>
+              <span>上一章</span>
+              <small><%= prev_chapter.fetch("title") %></small>
+            <% end %>
+          <% else %>
+            <span>已是第一章</span>
+          <% end %>
+          <% if next_chapter %>
+            <%= link_to read_novel_path(@novel, chapter: next_chapter.fetch("id")) do %>
+              <span>下一章</span>
+              <small><%= next_chapter.fetch("title") %></small>
+            <% end %>
+          <% else %>
+            <span>已是最后一章</span>
+          <% end %>
+        </nav>
+
+        <div class="nvx-article-foot" aria-label="作品互动">
+          <div class="nv-toolbar" id="novel-feedback">
+            <% if @novel.author_id != CurrentUser.id %>
+              <% { 1 => "赞", -1 => "踩" }.each do |value, name| %>
+                <% selected = @engagement&.reaction == value %>
+                <%= button_to "#{name} #{@reactions.fetch(value, 0)}", reaction_novel_path(@novel), method: :put,
+                              params: { chapter: @chapter_id, value: (selected ? 0 : value) },
+                              class: "nv-btn", aria: { pressed: selected } %>
+              <% end %>
+            <% end %>
+            <% saved = @engagement&.favorited_at.present? %>
+            <%= button_to "#{saved ? '已收藏' : '收藏'} #{@favorites_count}", favorite_novel_path(@novel),
+                          params: { chapter: @chapter_id }, method: (saved ? :delete : :put), class: "nv-btn", aria: { pressed: saved } %>
+            <% if @stats.last %>
+              <span class="nv-btn">评分 <%= @stats.last %> / 5（<%= @stats.second %> 人）</span>
+            <% end %>
+          </div>
+
+          <% if @novel.author_id != CurrentUser.id %>
+            <%= form_with url: rate_novel_path(@novel), method: :put, class: "nvx-rateform" do %>
+              <%= hidden_field_tag :chapter, @chapter_id %>
+              <%= select_tag :rating, options_for_select((1..5).map { |n| ["#{n} 分", n] }, @rating), prompt: "我的评分", required: true %>
+              <%= submit_tag "提交", class: "nv-btn" %>
+            <% end %>
+          <% end %>
+
+          <%= render "comments", chapter_id: @chapter_id %>
+        </div>
+      </article>
+    </div>
+  </main>
+</div>
+
+<div class="nvx-progress" aria-hidden="true"><span id="nvx-progress-bar"></span></div>

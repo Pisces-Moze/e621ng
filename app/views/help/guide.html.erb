@@ -1,0 +1,27 @@
+<% content_for(:page_title) { "帮助中心" } %>
+<%= render "secondary_links" %>
+
+<div id="c-help">
+  <div id="a-show">
+    <aside id="sidebar">
+      <h1>帮助目录</h1>
+      <ul class="link-page">
+        <li><a href="#browsing">浏览与搜索</a></li>
+        <li><a href="#covers">封面图标</a></li>
+        <li><a href="#archive">下载与存档</a></li>
+        <li><a href="#sync">同步与账号</a></li>
+      </ul>
+    </aside>
+    <section id="content" class="dtext-container">
+      <h1>帮助中心</h1>
+      <h2 id="browsing">浏览与搜索</h2>
+      <p>在首页或<%= link_to "作品目录", posts_path %>搜索本站和 e621 作品。多个标签用空格分隔，例如 <code>fox rating:s</code>。点击作品页上的标签可以继续搜索。</p>
+      <h2 id="covers">封面图标</h2>
+      <p>云朵表示 e621 有该作品的索引，硬盘表示本站已有原件。彩色图标表示有，灰色表示暂无。停留在图标上可查看具体状态。</p>
+      <h2 id="archive">下载与存档</h2>
+      <p>浏览列表时即可加载封面。打开作品后，服务器会尝试从 e926 缓存原件。上游删除后，已缓存的作品仍会保留在本站作品目录。</p>
+      <h2 id="sync">同步与账号</h2>
+      <p>作品描述和标签来自 e621 的索引。管理员可在<%= link_to "同步管理", staff_upstream_mirror_settings_path %>查看进度或连接上游账号，连接时填写 e621 用户名和 API Key。</p>
+    </section>
+  </div>
+</div>

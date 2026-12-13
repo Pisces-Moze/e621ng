@@ -17,7 +17,7 @@
         <% @events.each do |event| %>
           <tr>
             <td>
-              <%= link_to "post ##{event.post_id}", post_path(event.post_id) %>
+              <%= link_to "post ##{event.post_id}", catalog_post_path(event.post_id) %>
               <%= link_to "»", post_events_path(search: params[:search].merge(post_id: event.post_id)) %>
             </td>
             <td>

@@ -16,6 +16,7 @@ class TagImplicationsController < ApplicationController
 
   def edit
     @tag_implication = TagImplication.find(params[:id])
+    return access_denied if @tag_implication.upstream_id
   end
 
   def update

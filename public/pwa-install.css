@@ -1,0 +1,50 @@
+.pwa-install {
+  position: fixed;
+  z-index: 90;
+  inset-block-start: max(58px, env(safe-area-inset-top));
+  inset-inline-end: max(12px, env(safe-area-inset-right));
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  padding: 12px;
+  border: 1px solid #6384af;
+  border-radius: 10px;
+  background: #142847;
+  color: #f5f8ff;
+  box-shadow: 0 6px 24px #0006;
+  font: 14px/1.4 system-ui, sans-serif;
+}
+
+body:has(.tos-modal-container) .pwa-install {
+  display: none;
+}
+
+.pwa-install [hidden] { display: none; }
+.pwa-install__text p { margin: 4px 0 0; }
+.pwa-install__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.pwa-install button {
+  min-height: 38px;
+  padding: 4px 12px;
+  border: 1px solid #8ba6cd;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.pwa-install [data-pwa-install] {
+  background: #b5cdfc;
+  color: #14233a;
+  font-weight: 650;
+}
+
+.pwa-install button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}

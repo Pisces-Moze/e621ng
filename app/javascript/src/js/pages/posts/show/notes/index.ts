@@ -1,4 +1,5 @@
 import CurrentUser from "@/models/CurrentUser";
+import refreshUpstreamNotes from "./UpstreamSync";
 import Note from "@/pages/posts/show/notes/Note";
 import NoteEditor from "@/pages/posts/show/notes/NoteEditor";
 import NoteUtilities from "@/pages/posts/show/notes/NoteUtilities";
@@ -56,6 +57,8 @@ export default class NoteManager {
     // Load notes from the staging area.
     // Note bodies may contain rendered DText thumbnails, so the selector has to be precise
     $("#note-staging > article.staged-note").each((_, element) => { Note.fromStaged(element); });
+
+    refreshUpstreamNotes();
 
     // Highlight notes based on URL hash
     this.highlightHashNotes();

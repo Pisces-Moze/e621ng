@@ -1,0 +1,27 @@
+<% title = UpstreamCommunityEntry::VERSION_ARCHIVES.fetch(@history_kind) %>
+<% content_for(:page_title) { title } %>
+<div id="c-users">
+  <header class="directory-heading">
+    <h1><%= title %></h1>
+    <%= link_to_user @user %>
+  </header>
+  <% if @history.empty? %>
+    <p>暂无已同步的编辑记录。</p>
+  <% else %>
+    <table class="striped">
+      <thead><tr><th>上游版本编号</th><th><%= @history_kind == "post_versions" ? "上游作品编号" : "百科词条" %></th><th>编辑时间</th></tr></thead>
+      <tbody>
+        <% @history.first(50).each do |entry| %>
+          <tr>
+            <td><%= entry.upstream_id %></td>
+            <td><%= entry.payload[@history_kind == "post_versions" ? "post_id" : "title"] %></td>
+            <td><%= entry.payload["updated_at"].presence || entry.payload["created_at"] %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    <% if @history.size > 50 %>
+      <%= link_to "更早的记录", user_path(@user, history: @history_kind, before: @history[49].upstream_id) %>
+    <% end %>
+  <% end %>
+</div>

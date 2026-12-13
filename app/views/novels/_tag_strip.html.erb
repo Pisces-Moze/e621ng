@@ -1,0 +1,23 @@
+<%
+  tag_counts = tags.any? ? NovelTagging.where(novel_tag_id: tags.map(&:id)).group(:novel_tag_id).count : {}
+  filters ||= {}
+  destination ||= :novels_path
+%>
+<% if tags.any? %>
+  <section class="nvx-section nvx-tagstrip" aria-label="全站标签">
+    <div class="nvx-section-head">
+      <h2>全站标签</h2>
+      <%= link_to "查看全部 ›", novel_tags_path, class: "nvx-more" %>
+    </div>
+    <div class="nvx-chips">
+      <% tags.first(8).each do |tag| %>
+        <%= link_to public_send(destination, filters.merge("tag" => tag.name, "category" => tag.category)),
+                    class: "nvx-chip nvx-chip--tag #{novel_tag_category_class(tag.category)}",
+                    aria: { current: (@active_tag == tag.name && @active_category == tag.category ? "page" : nil) } do %>
+          <span><%= tag.name %></span>
+          <% if tag_counts[tag.id].to_i.positive? %><span class="nvx-chip-count"><%= tag_counts[tag.id] %></span><% end %>
+        <% end %>
+      <% end %>
+    </div>
+  </section>
+<% end %>

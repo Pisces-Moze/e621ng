@@ -23,6 +23,7 @@
 
         <%= render "subscribe_button", tag: wiki_content.tag %>
       </h1>
+      <% if @wiki_page.upstream_id %><p>上游 Wiki 编号 #<%= @wiki_page.upstream_id %></p><% end %>
       <% if @wiki_redirect.present? %>
         <div class="wiki-page-redirect"><%= svg_icon(:corner_down_right, width: 12, height: 12) %> <%= @wiki_page.title %></div>
       <% end %>

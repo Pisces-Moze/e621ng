@@ -1,0 +1,248 @@
+<%
+  # 独立后台：不加载公开站点样式与脚本，避免两套界面互相污染。
+  # 只使用 Rails 自带 helper 与 /mirror-admin.css 这一份静态样式表。
+  nav_sections = [
+    ["总览", [
+      ["管理面板", staff_admin_dashboard_path],
+      ["站务公告", news_updates_path],
+      ["小说审核", staff_novel_reviews_path],
+      ["邀请码管理", staff_site_invitations_path],
+    ]],
+    ["上游镜像", [
+      ["上游同步管理", staff_upstream_mirror_settings_path],
+    ]],
+    ["站务", [
+      ["工单", tickets_path],
+      ["封禁记录", bans_path],
+      ["管理日志", mod_actions_path],
+      ["站务备注", staff_notes_path],
+      ["申诉", appeals_path],
+      ["站务文件", staff_files_path],
+      ["Discord 上报", staff_discord_reports_path],
+    ]],
+    ["内容", [
+      ["作品", posts_path],
+      ["标签", tags_path],
+      ["用户", users_path],
+      ["论坛", forums_path],
+      ["公告", news_updates_path],
+      ["百科", wiki_pages_path],
+    ]],
+  ]
+
+  heading = content_for?(:page_title) ? content_for(:page_title) : "管理后台"
+  subtitle = content_for?(:adm_subtitle) ? content_for(:adm_subtitle) : nil
+  page_actions = content_for?(:adm_actions) ? content_for(:adm_actions) : nil
+%>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title><%= heading %> · 管理后台 · <%= Danbooru.config.app_name %></title>
+  <%= csrf_meta_tag %>
+  <%= stylesheet_link_tag "/mirror-admin.css", media: "screen" %>
+  <%= yield :html_header %>
+</head>
+<body class="adm">
+  <a class="adm-skip" href="#adm-main">跳到主要内容</a>
+
+  <div class="adm-app">
+    <aside class="adm-side" id="adm-side">
+      <a class="adm-brand" href="<%= staff_admin_dashboard_path %>" aria-label="镜像管理后台">
+        <span class="adm-brand-mark">e6</span>
+        <span class="adm-brand-text">
+          <strong>镜像管理后台</strong>
+          <span><%= Danbooru.config.app_name %></span>
+        </span>
+      </a>
+
+      <button type="button" class="adm-side-toggle" id="adm-side-toggle" aria-expanded="true" aria-controls="adm-nav" aria-label="展开或收起后台导航">
+        <%= svg_icon(:chevron_left) %>
+      </button>
+
+      <nav class="adm-nav" id="adm-nav" aria-label="后台导航">
+        <% nav_sections.each_with_index do |(section, links), index| %>
+          <% group_id = "adm-nav-group-#{index + 1}" %>
+          <div class="adm-nav-group">
+            <button type="button" class="adm-nav-label" aria-expanded="true" aria-controls="<%= group_id %>">
+              <span><%= section %></span>
+              <svg class="adm-nav-chevron" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div id="<%= group_id %>" class="adm-nav-links">
+              <% links.each do |label, path| %>
+                <%= link_to path, class: "adm-nav-link#{' is-active' if current_page?(path)}",
+                            aria: { current: (current_page?(path) ? "page" : nil) } do %>
+                  <span class="adm-nav-dot" aria-hidden="true"></span><%= label %>
+                <% end %>
+              <% end %>
+            </div>
+          </div>
+        <% end %>
+      </nav>
+
+      <div class="adm-side-foot">
+        <strong><%= CurrentUser.user.pretty_name %></strong>
+        <span><%= CurrentUser.user.level_string %></span>
+      </div>
+    </aside>
+
+    <div class="adm-main">
+      <header class="adm-top">
+        <div class="adm-top-crumb">
+          管理后台 <span aria-hidden="true">/</span> <strong><%= heading %></strong>
+        </div>
+        <div class="adm-top-actions">
+          <%= link_to "返回站点", root_path, class: "adm-btn" %>
+          <%= button_to "退出登录", session_path, method: :delete, class: "adm-btn adm-btn-ghost" %>
+        </div>
+      </header>
+
+      <main class="adm-content" id="adm-main" tabindex="-1">
+        <header class="adm-page-head">
+          <div>
+            <h1><%= heading %></h1>
+            <% if subtitle.present? %><p><%= subtitle %></p><% end %>
+          </div>
+          <% if page_actions.present? %>
+            <div class="adm-head-actions"><%= page_actions %></div>
+          <% end %>
+        </header>
+
+        <% if flash.to_hash.any? { |_type, message| message.present? } %>
+          <div class="adm-flashes">
+            <% flash.each do |type, message| %>
+              <% next if message.blank? %>
+              <%
+                flash_class = case type.to_s
+                              when "alert", "error" then "is-alert"
+                              when "notice", "success" then "is-notice"
+                              else ""
+                              end
+              %>
+              <div class="adm-flash <%= flash_class %>" role="status"><%= message %></div>
+            <% end %>
+          </div>
+        <% end %>
+
+        <div class="adm-page-body"><%= yield %></div>
+      </main>
+
+      <footer class="adm-foot">
+        <span>仅限管理员访问</span>
+        <span aria-hidden="true">·</span>
+        <span>管理操作会记录在管理日志中</span>
+        <span aria-hidden="true">·</span>
+        <span>独立后台视图，与公开站点分离</span>
+      </footer>
+    </div>
+  </div>
+
+  <%# data-method / data-confirm 链接的最小兼容层：后台不加载公开站点的前端包 %>
+  <script nonce="<%= content_security_policy_nonce %>">
+    (function () {
+      // 侧栏收起 / 展开
+      var sideToggle = document.getElementById("adm-side-toggle");
+      if (sideToggle) {
+        sideToggle.addEventListener("click", function () {
+          var collapsed = sideToggle.getAttribute("aria-expanded") !== "true";
+          sideToggle.setAttribute("aria-expanded", String(collapsed));
+          document.body.classList.toggle("adm-side-collapsed", !collapsed);
+        });
+      }
+
+      // 侧栏导航分组折叠：点分组标题折叠其下链接列表
+      document.querySelectorAll(".adm-nav-group").forEach(function (group) {
+        var label = group.querySelector(".adm-nav-label");
+        var links = group.querySelector(".adm-nav-links");
+        if (!label || !links) return;
+        label.addEventListener("click", function () {
+          var open = label.getAttribute("aria-expanded") !== "true";
+          label.setAttribute("aria-expanded", String(open));
+          group.classList.toggle("is-collapsed", !open);
+        });
+      });
+
+      document.addEventListener("click", function (event) {
+        var link = event.target.closest && event.target.closest("a[data-method]");
+        if (!link) return;
+        if (link.dataset.confirm && !window.confirm(link.dataset.confirm)) {
+          event.preventDefault();
+          return;
+        }
+        event.preventDefault();
+        var form = document.createElement("form");
+        form.method = "post";
+        form.action = link.getAttribute("href");
+        form.style.display = "none";
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta) {
+          var token = document.createElement("input");
+          token.type = "hidden";
+          token.name = "authenticity_token";
+          token.value = meta.getAttribute("content");
+          form.appendChild(token);
+        }
+        var method = document.createElement("input");
+        method.type = "hidden";
+        method.name = "_method";
+        method.value = String(link.dataset.method || "post").toLowerCase();
+        form.appendChild(method);
+        document.body.appendChild(form);
+        form.submit();
+      }, true);
+
+      // 标签别名/蕴含的「通过 / 驳回 / 撤销」在公开站点里由页面脚本处理。
+      // 后台不加载那套脚本，这里按同样的接口补一个最小实现（仅在未加载 jQuery 的独立后台生效）。
+      document.addEventListener("click", function (event) {
+        if (window.jQuery) return;
+        var link = event.target.closest && event.target.closest(
+          "a.tag-relationship-accept, a.tag-relationship-reject, a.tag-relationship-undo"
+        );
+        if (!link) return;
+        event.preventDefault();
+
+        var holder = link.closest(".tag-relationship");
+        if (!holder) return;
+        var route = holder.dataset.relationshipRoute;
+        var id = holder.dataset.relationshipId;
+        var human = holder.dataset.relationshipHuman || "";
+        var isAccept = link.classList.contains("tag-relationship-accept");
+        var isReject = link.classList.contains("tag-relationship-reject");
+
+        var message = isAccept ? "确定通过这个" + human + "吗？"
+          : isReject ? "确定驳回这个" + human + "吗？"
+            : "确定撤销这个" + human + "吗？将影响约 " + (link.dataset.undoPostCount || "?") + " 个作品。";
+        if (!window.confirm(message)) return;
+
+        var url = isAccept ? "/" + route + "/" + id + "/approve.json"
+          : isReject ? "/" + route + "/" + id + ".json"
+            : "/" + route + "/" + id + "/undo.json";
+        var method = isReject ? "DELETE" : "POST";
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        var headers = { "Accept": "application/json" };
+        if (meta) headers["X-CSRF-Token"] = meta.getAttribute("content");
+
+        fetch(url, { method: method, headers: headers, credentials: "same-origin" })
+          .then(function (response) {
+            if (!response.ok) throw new Error("HTTP " + response.status);
+            var row = holder.closest("tr");
+            if (row) row.remove(); else holder.remove();
+          })
+          .catch(function (error) {
+            window.alert("操作失败：" + error.message);
+          });
+      }, true);
+
+      // 表单级确认：与 rails-ujs 的 data-confirm 行为一致
+      document.addEventListener("submit", function (event) {
+        var form = event.target;
+        if (form && form.dataset && form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+          event.preventDefault();
+        }
+      }, true);
+    })();
+  </script>
+</body>
+</html>

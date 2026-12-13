@@ -1,6 +1,6 @@
 <% if (wiki_page = @ticket.content) %>
   <div class="ticket-display-section ticket-display-content-header">
-    <%= link_to wiki_page.pretty_title, wiki_page_path(id: wiki_page.id) %>,
+    <%= link_to wiki_page.pretty_title, wiki_page_path(wiki_page) %>,
     <%= render "tickets/partials/content_age", content: wiki_page %>
     <% if wiki_page.is_deleted? %><span class="ticket-display-marker">deleted</span><% end %>
   </div>

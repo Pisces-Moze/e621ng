@@ -38,12 +38,12 @@ module JsonResponseHelper
     end
   end
 
-  def pick_json_format(posts, collection: true, legacy: legacy_api_format?, mode: "basic")
+  def pick_json_format(posts, collection: true, legacy: legacy_api_format?, mode: "basic", public_ids: false)
     Post.preload_stats!(posts)
 
     # Legacy format
     if legacy
-      render_posts_json(PostLegacyBlueprint.render_as_hash(posts), collection: collection)
+      render_posts_json(PostLegacyBlueprint.render_as_hash(posts, public_ids: public_ids), collection: collection)
       return
     end
 
@@ -52,9 +52,9 @@ module JsonResponseHelper
     when "thumbnail", "thumbnails"
       render json: PostThumbnailBlueprint.render_as_hash(posts, collection: collection)
     when "extended"
-      render json: PostBlueprint.render_as_hash(posts, collection: collection, view: :extended)
+      render json: PostBlueprint.render_as_hash(posts, collection: collection, view: :extended, public_ids: public_ids)
     else
-      render json: PostBlueprint.render_as_hash(posts, collection: collection, view: :basic)
+      render json: PostBlueprint.render_as_hash(posts, collection: collection, view: :basic, public_ids: public_ids)
     end
   end
 end

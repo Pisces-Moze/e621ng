@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class SessionsController < ApplicationController
+  skip_before_action :require_site_account, only: %i[new create totp verify_totp]
+
   def new
     @user = User.new
   end

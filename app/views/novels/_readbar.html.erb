@@ -1,0 +1,13 @@
+<% content_for(:html_header) do %>
+  <%= novel_stylesheet_tag %>
+<% end %>
+<div class="nvx-readbar" role="navigation" aria-label="阅读导航">
+  <%= link_to local_assigns.fetch(:back_path, novels_path), class: "nvx-readbar-btn", aria: { label: "返回" } do %>
+    <%= svg_icon(:chevron_left, width: 20, height: 20) %>
+  <% end %>
+  <%= link_to "/", class: "nvx-readbar-btn", aria: { label: "全站首页" } do %>
+    <%= svg_icon(:library, width: 18, height: 18) %>
+  <% end %>
+  <span class="nvx-readbar-title"><%= local_assigns.fetch(:title, "小说") %></span>
+  <%= link_to local_assigns.fetch(:right_path, novels_path), class: "nvx-readbar-link" do %><%= local_assigns.fetch(:right_label, "书城") %><% end %>
+</div>

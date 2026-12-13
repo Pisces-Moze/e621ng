@@ -1,218 +1,79 @@
-<div align="center">
-  <img src="public/images/github-logo.svg" width="150" height="150" align="left">
-  <div align="left">
-    <h3>E621</h3>
-    <a href="https://github.com/e621ng/e621ng/releases">
-      <img src="https://img.shields.io/github/v/release/e621ng/e621ng?label=version&style=flat-square" alt="Releases" />
-    </a><br />
-    <a href="https://github.com/e621ng/e621ng/issues">
-      <img src="https://img.shields.io/github/issues/e621ng/e621ng?label=open%20issues&style=flat-square" alt="Issues" />
-    </a><br />
-    <a href="https://github.com/e621ng/e621ng/pulls">
-      <img src="https://img.shields.io/github/issues-pr/e621ng/e621ng?style=flat-square" alt="Pull Requests" />
-    </a><br />
-    <a href="https://github.com/e621ng/e621ng/commits/master/">
-      <img src="https://img.shields.io/github/check-runs/e621ng/e621ng/master?style=flat-square" alt="GitHub branch check runs" />
-    </a><br />
-  </div>
-</div>
-<br />
+# e621ng 中文镜像版
 
+本项目基于 [e621ng](https://github.com/e621ng/e621ng)，提供中文界面、上游目录同步、本地媒体存档、个性化推荐、小说专区和 P6+ 信息流。
 
-## Installation (Easy mode - For development environments)
+## 主要功能
 
-### Prerequisites
+| 模块 | 功能 |
+| --- | --- |
+| 作品与同步 | 在同一目录浏览本站作品和上游作品。按任务同步作品信息、标签、别名、百科、评论、论坛和其他参考资料。已缓存作品可保留本地存档。 |
+| 媒体缓存 | 优先读取本地缓存，按配置获取上游缩略图、样本图和原文件。支持多磁盘挂载、优先级、保留空间、媒体复查和失败重试。 |
+| 安全与权限 | 访客可浏览公开的安全内容。登录后可访问需认证的作品和功能，使用邀请码可申请关闭安全模式。管理员可撤销授权。 |
+| 推荐 | 依据用户对作品的浏览、搜索、收藏及评分等信号排序。小说推荐使用独立标签和阅读进度。 |
+| 小说 | 支持章节管理、草稿自动保存、封面、简介、分级、标签、评论、投票、收藏、排行和人工审核。 |
+| P6+ | 登录后可打开短视频式信息流，浏览推荐、热门和最新作品。支持画质切换、媒体预加载、全屏视频和图片缩放。 |
+| 管理后台 | 查看同步队列、错误、磁盘与缓存用量，配置同步策略，管理邀请码、公告与小说审核。 |
 
- * Latest version of Docker ([download](https://docs.docker.com/get-docker)).
- * Latest version of Docker Compose ([download](https://docs.docker.com/compose/install))
- * Git ([download](https://git-scm.com/downloads))
- 
- If you are on Windows Docker Compose is already included, you do not need to install it yourself.
- If you are on Linux/MacOS you can probably use your package manager.
+## 本地启动
 
-### Installation
+准备 Git、Docker 和 Docker Compose。使用支持宿主机架构的镜像。在 Windows 上可在 WSL 中运行下列命令。
 
-1. Download and install the [prerequisites](#prerequisites).
-1. Clone the repo with `git clone https://github.com/e621ng/e621ng.git`.
-1. `cd` into the repo.
-1. Copy the sample environment file with `cp .env.sample .env`.
-1. WSL Only: Run the following commands:
-    ```
-    git config core.fileMode false
-    cp -ru hooks/ .git
-    ```
-    This will resolve permission issues, and set up a hook that will reset file permissions to what they are supposed to be in the future.  
-    If you are not using WSL, this is likely not a problem for you.
-1. Run the following commands:
-    ```
-    docker compose run --rm e621 /app/bin/setup
-    docker compose up
-    ```
-    After running the commands once only `docker compose up` is needed to bring up the containers.
-1. To confirm the installation worked, open the web browser of your choice and enter `http://localhost:3000` into the address bar and see if the website loads correctly. An admin account has been created automatically, the username and password are `admin` and `hexerade` respectively.
-1. By default, the site will lack any content. For testing purposes, you can generate some using the following command:
-    ```
-    docker exec -it e621ng-e621-1 /app/bin/populate
-    ```
-    The command can be run multiple times to generate more content.  
-    \
-    For realistic data, download the site's [database exports](https://e621.net/db_exports) into `db/exports/` and import from them:
-    ```
-    docker exec -it e621ng-e621-1 /app/bin/populate exports:load tags wiki artists burs
-    docker exec -it e621ng-e621-1 /app/bin/populate posts COUNT=10000
-    ```
-    [db/populate/README.md](/db/populate/README.md) lists every task and option, including how to get real images instead of placeholders.
+```bash
+git clone https://github.com/Pisces-Moze/e621ng.git
+cd e621ng
+cp .env.sample .env
+docker compose run --rm e621 /app/bin/setup
+docker compose up -d
+```
 
-Note: When gems or js packages are updated you need to execute `docker compose build` to reflect them in the container.
+完成后打开 [本地站点](http://localhost:3000)。端口可用 `EXPOSED_SERVER_PORT` 调整。已有数据库升级时，先备份，再运行迁移。`bin/setup` 会加载数据库结构，适用于新建开发实例。
 
-### Local DText gem
+```bash
+docker compose run --rm e621 bin/rails db:migrate
+docker compose up -d
+```
 
-You may want to test changes made to the [DText gem](https://github.com/e621ng/dtext) on a local instance.
-You are recommended to reconsider and rethink your life choices.
+需要演示内容时，可在开发环境运行 `docker compose exec e621 bin/populate`。导入上游数据前请阅读[数据生成与导入说明](db/populate/README.md)。
 
-If you are sure that you want to do this, follow these steps.
+## 上游同步与缓存
 
-1. Clone the repo into a `vendor` directory. Example: `~/e621ng/vendor/dtext/`.
-   1. `cd ~/e621ng`
-   2. `mkdir vendor && cd vendor`
-   3. `git clone https://github.com/e621ng/dtext.git` (substitute your local fork as needed)
-2. Rebuild the container
-   1. `cd ~/e621ng`
-   2. `docker compose build --no-cache`
-3. Reset the Gemfile.lock: `git checkout HEAD -- Gemfile.lock`  
-  This is not required, but it will prevent you from accidentally committing bad changes.
-4. Set `LOCAL_DTEXT=true` in the `.env` file.
+1. 在本机的 `.env` 中设置 `UPSTREAM_MIRROR_USER_AGENT`，填入站点标识和联系信息。
+2. 确认 Rails 和 Sidekiq 均在运行，并为两者配置相同的缓存持久目录。
+3. 使用管理员账号访问 `/staff/upstream_mirror_settings`，配置要启用的同步任务、频率、批量大小、媒体复查与重试。需要认证的上游资料可在后台配置上游账号。
+4. 使用多块磁盘时，先将宿主机目录挂载到应用容器，再在后台设置写入优先级和预留容量。
 
-At this point, the DText repository is set up.
-It will be automatically compiled whenever the docker container is started.
+默认 Compose 配置将上游媒体放入 `mirror_data` 卷。其他部署可通过 `UPSTREAM_MIRROR_STORAGE` 设置路径。备份时同时保存 PostgreSQL、本站上传文件、镜像缓存，以及用于恢复实例的私有配置。在服务器无法直连上游 API 时，可设置 `UPSTREAM_MIRROR_API_PROXY`。
 
-It is recommended to set `LOCAL_DTEXT` to `false` whenever you are not actively working on anything related to the DText repo, and then rebuild the container.
+## 部署与迁移
 
-### Development environment
+- 使用与宿主机匹配的原生容器镜像。`Dockerfile.deploy` 包含迁移后所用的镜像构建定义。选择构建目标时，应同时配置应用启动命令及 Sidekiq 进程。
+- 可参考 [Compose 部署覆盖示例](docker-compose.deploy.example.yml) 配置站点域名、密钥和反向代理。示例沿用现有 Compose 实例的应用运行方式。已有实例迁移时，应保留原密钥和数据卷设置。
+- 恢复数据库时，先确认 PostgreSQL 的主版本与备份方式兼容。恢复文件后核对权限、持久卷和应用挂载，再运行数据库迁移。
+- 迁移完成后核对登录、作品与小说访问、后台同步和媒体读取。上游资源较多时，为 PostgreSQL、OpenSearch 和缓存目录预留足够空间。
 
-This repo provides a Dev Container configuration. You can use something like the [Dev Container extension for VSCode](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) to make use of it. Simply install it, open the folder in VSCode, and click the button in the bottom right to open the folder in the Dev Container.
+## P6+ 前端
 
-#### <a id="docker-troubleshooting"></a>I followed the above instructions but it doesn't work, what should I do?
+源码位于 [frontend/p6-douyin](frontend/p6-douyin/README.md)，构建清单固定了上游基线。已构建的静态资源位于 `public/p6-douyin/`，可随 Rails 应用运行。修改前端后按[构建说明](frontend/p6-douyin/README.md#重建)重新生成静态资源。采用现有区域锁部署的实例按[发布流程](tools/release/README.md)操作。
 
-Try this:
+## 开发与贡献
 
-1. `docker compose down -v` to remove all volumes.
-1. `docker compose build --no-cache` to rebuild the image from scratch.
-1. Follow the [instructions](#installation) starting from step 5.
+项目提供 [开发容器配置](.devcontainer)。更新 Ruby 或前端依赖后可执行 `docker compose build`。开发环境的 PostgreSQL 默认映射到本机的 `34517` 端口。
 
-#### <a id="windows-executable-bit"></a>Why are there a bunch of changes I can't revert?
+首次运行并行测试或数据库结构变更后，先初始化测试库。
 
-You're most likely using Windows. Give this a shot, it tells Git to stop tracking file mode changes:
-
-`git config core.fileMode false`
-
-
-#### TrueNAS / Local Server Installation
-
-If you decide to deploy this docker image to an external / local server, you do need to remember to change the DANBOORU_HOST variable in the docker-compose.yml file to the IP of your server. Otherwise, you will not be able to access it, or the image links will be broken. 
-
-Specifically for TrueNAS/NAS boxes users: you need to use the shell itself to set the repo up, you can then manage the images/variable/config with Portainer/Dockge after it's set up.
-
-
-### <a id="development-tools"></a>Testing and Linting
-
-#### Testing Suite
-
-The test suite runs in parallel using `parallel_tests`. Before running tests for the first time (or after a schema change), set up the parallel test databases:
-
-```shell
+```bash
 docker compose run --rm --entrypoint bin/rake rspec parallel:create
 docker compose run --rm --entrypoint bin/rake rspec parallel:load_schema
 docker compose run --rm --entrypoint bin/rake rspec parallel:seed
-```
-
-Then run the suite:
-
-```shell
 docker compose run --rm rspec
+docker compose run --rm vitest
+docker compose run --rm rubocop
+docker compose run --rm eslint
 ```
 
-This defaults to 4 parallel workers. Override with `PARALLEL_TEST_PROCESSORS`:
+可用 `PARALLEL_TEST_PROCESSORS` 调整测试并发数。提交改动时请在标题写明模块，说明改动目标、关联问题和验证情况。大改动可拆分为能独立审阅的提交。
 
-```shell
-PARALLEL_TEST_PROCESSORS=8 docker compose run --rm rspec
-```
+## 许可
 
-#### Linters
+主应用遵循[仓库许可证](LICENSE)。P6+ 前端基于 [zyronon/douyin](https://github.com/zyronon/douyin)，其[许可证](frontend/p6-douyin/LICENSE)和对应源码获取方式见[P6+ 前端说明](frontend/p6-douyin/README.md)。
 
-`docker compose run --rm rubocop` to lint the Ruby code
-`docker compose run --rm eslint` to lint JavaScript/TypeScript code
-
-#### Database
-
-The postgres server accepts outside connections which you can use to access it with a local client. Use `localhost:34517` to connect to a database named `e621_development` with the user `e621`. Leave the password blank, anything will work.
-
-## Contributing
-
-### Follow the PR naming conventions
-Prefix your PR with the primary subsystem being changed in square brackets, and use the imperative present tense.
-
-Good: `[Posts] Tweak post search UI`
-
-Bad:
-- `Tweak post search UI`: no subsystem prefix
-- `[Users] Tweak post search UI`: unrelated subsystem prefix
-- `[Posts] Tweaked post search UI`: wrong tense
-
-### Run the required checks locally prior to submission
-Ensuring our checks pass prior to submission greatly increases the chances that your PR will be reviewed in a timely manner. There are 4 checks run on PRs; their local equivalents are:
-* `docker compose run --rm rspec`: test suite for Ruby/Rails
-* `docker compose run --rm rubocop`: linter for Ruby/Rails
-* `docker compose run --rm vitest`: test suite for JavaScript/TypeScript
-* `docker compose run --rm eslint`: linter for JavaScript/TypeScript
-
-### If addressing a preexisting issue, please reference it
-For issues already submitted to GitHub, use [closing keywords](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/using-keywords-in-issues-and-pull-requests) in the PR description to let GitHub automatically link the two. This will allow us to both see the full context of the problem and close the issue as solved automatically upon merging.
-
-If the issue is not on GitHub, linking to discussion about the issue lets our maintainers gauge the interest in the feature and the likelihood the PR sufficiently addresses the demands.
-
-### Limit the scope of your changes
-If you are undertaking a large project, please submit/reference an issue describing the overall project, and break it down into smaller logical units that are submitted separately. This makes for dramatically easier and faster review (and, if need be, iteration). Plus, it reduces the burden of dealing with merge conflicts for other contributors.
-
-### Add or update relevant tests
-If you create a new public class or function, or alter the behavior of preexisting ones, adding or updating the relevant tests allows maintainers to have far more confidence in your code with far less review, increasing the chances at a speedy turnaround.
-
-We currently have [RSpec](https://rspec.info/) suite for our Ruby/Rails code, and [Vitest](https://vitest.dev/) for JS/TS. We do have code coverage analytics, and while we don't strictly require that the overall coverage never decreases, that is an ideal we'd like to strive for.
-
-### Do not commit changes to `rubocop_todo.yml`, nor excessively use inline comments to silence lint errors/warnings
-We have [a workflow](.github/workflows/rubocop.yml) to properly update the to-do file without causing frustrating conflicts. You should not be hiding lint errors/warnings with this file.
-
-We ask that you avoid using in-line config comments to bypass the linter, although it is permissible in cases where the code's structure makes it impossible to do so without a substantial or needlessly convoluted refactoring effort (i.e. `TagQuery`'s `parse_query` method).
-
-Similarly to test coverage, while we don't strictly require that the overall number of lints ignored – through both inline comments and `rubocop_todo.yml` – never increases, that is an ideal we'd like to strive for.
-
-### Check for and review prior discussion regarding the goal of your PR, and any attempts to fix the same issues
-This ensures you have a solid idea of the requirements for acceptance and the overall desire for the PR before starting work on it and submitting for approval.
-
-## Production Setup
-
-Installation follows the same steps as the docker compose file. Ubuntu 20.04 is the current installation target.
-There is no script that performs these steps for you, as you need to split them up to match your infrastructure.
-Running a single machine install in production is possible, but is likely to be somewhat sluggish due to contention in disk between PostgreSQL and OpenSearch.
-Minimum RAM is 4GB. You will need to adjust values in config files to match how much RAM is available.
-If you are targeting more than a hundred thousand posts and reasonable user volumes, you probably want to procure yourself a database server. See tuning guides for PostgreSQL and OpenSearch for help planning these requirements.
-
-### Production Troubleshooting
-
-These instructions won't work for everyone. If your setup is not
-working, here are the steps I usually recommend to people:
-
-1) Test the database. Make sure you can connect to it using `psql`. Make
-sure the tables exist. If this fails, you need to work on correctly
-installing PostgreSQL, importing the initial schema, and running the
-migrations.
-
-2) Test the Rails database connection by using rails console. Run
-Post.count to make sure Rails can connect to the database. If this
-fails, you need to make sure your Danbooru configuration files are
-correct.
-
-3) Test Nginx to make sure it's working correctly.  You may need to
-debug your Nginx configuration file.
-
-4) Check all log files.

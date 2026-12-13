@@ -2,7 +2,7 @@
   "Theme": {
     "Main": {
       "key": "theme",
-      "default": "hexagon",
+      "default": "modern",
       "attr": "th-main",
       "skipOnStaticHome": true
     },

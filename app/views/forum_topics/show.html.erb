@@ -16,7 +16,7 @@
       </div>
     <% end %>
 
-    <%= render "forum_posts/listing", :forum_posts => @forum_posts, :original_forum_post_id => @forum_topic.original_post.id %>
+    <%= render "forum_posts/listing", forum_posts: @forum_posts, original_forum_post_id: @original_forum_post_id %>
 
     <% if CurrentUser.user.is_member? %>
       <% if @forum_topic.can_reply? %>
@@ -40,7 +40,7 @@
   Forum - <%= @forum_topic.title %>
 <% end %>
 
-<% render(partial: "static/embed", locals: { record: @forum_topic, name: @forum_topic.title, description: format_plaintext(@forum_topic.original_post.body) }) %>
+<% render(partial: "static/embed", locals: { record: @forum_topic, name: @forum_topic.title, description: format_plaintext(@forum_topic.original_post&.body.to_s) }) %>
 
 <% content_for(:html_header) do %>
   <%= javascript_tag nonce: true do -%>

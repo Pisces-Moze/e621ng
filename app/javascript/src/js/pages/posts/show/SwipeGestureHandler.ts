@@ -48,9 +48,6 @@ export default class SwipeGestureHandler {
     window.addEventListener("pageshow", this.onPageShow);
     $("#image-container").css({ overflow: "visible" });
 
-    const nextHref = Navigation.nextHref();
-    if (nextHref)
-      $("<link>").attr({ rel: "prefetch", href: nextHref }).appendTo("head");
   }
 
   private onPageShow = (e: PageTransitionEvent): void => {

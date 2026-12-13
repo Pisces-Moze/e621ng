@@ -1,22 +1,22 @@
 <% if CurrentUser.user.is_member? %>
 <!-- Profile -->
-<settings-group name="profile">Profile</settings-group>
+<settings-group name="profile">个人资料</settings-group>
 
 <settings-entry group="profile" class="<%= @user.avatar_id.present? ? "with-buttons" : "" %>" search="update change user avatar profile image pfp crop">
-  <settings-head><%= form.label :avatar_id, "Avatar Post ID" %></settings-head>
+  <settings-head><%= form.label :avatar_id, "头像作品 ID" %></settings-head>
   <settings-body>
     <%= form.input_field :avatar_id, as: :string, label: false %>
     <% if @user.avatar_id.present? %>
-      <%= link_to "Crop", edit_maintenance_user_avatar_path, class: "st-button" %>
+      <%= link_to "裁剪", edit_maintenance_user_avatar_path, class: "st-button" %>
     <% end %>
   </settings-body>
   <settings-hint>
-    The image with this ID will be set as your avatar.
+    使用该 ID 的作品图片作为头像。
   </settings-hint>
 </settings-entry>
 
 <settings-entry group="profile" class="bigtext" search="user profile about me">
-  <settings-head><%= form.label :profile_about, "About Me" %></settings-head>
+  <settings-head><%= form.label :profile_about, "个人简介" %></settings-head>
   <settings-body>
     <%= form.input_field :profile_about,
       as: :dtext,
@@ -29,7 +29,7 @@
 </settings-entry>
 
 <settings-entry group="profile" class="bigtext" search="user profile artist info">
-  <settings-head><%= form.label :profile_artinfo, "Artist Info" %></settings-head>
+  <settings-head><%= form.label :profile_artinfo, "画师信息" %></settings-head>
   <settings-body>
     <%= form.input_field :profile_artinfo,
       as: :dtext,
@@ -44,15 +44,15 @@
 
 
 <!-- Privacy -->
-<settings-group name="privacy">Privacy</settings-group>
+<settings-group name="privacy">隐私</settings-group>
 
 <settings-entry group="privacy" class="inline" search="user profile posts favorites hide disable private privacy">
-  <settings-head>Hide Favorites</settings-head>
+  <settings-head>隐藏收藏</settings-head>
   <settings-body>
     <%= form.input_field :enable_privacy_mode, as: :boolean, class: "st-toggle" %>
     <%= form.label :enable_privacy_mode, "!", class: "st-toggle", role: "switch" %>
   </settings-body>
   <settings-hint>
-    Prevent your favorites from being publicly visible.
+    不公开显示你的收藏。
   </settings-hint>
 </settings-entry>

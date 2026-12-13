@@ -55,7 +55,7 @@
     <% end %>
 
     <% if CurrentUser.is_member? %>
-      <%= subnav_link_to "Revert to", revert_wiki_page_path(@wiki_page_version.wiki_page_id, version_id: @wiki_page_version.id), method: :put, data: { confirm: "Are you sure you want to revert to this version?" } %>
+      <%= subnav_link_to "Revert to", revert_wiki_page_path(@wiki_page_version.wiki_page, version_id: @wiki_page_version.id), method: :put, data: { confirm: "Are you sure you want to revert to this version?" } %>
     <% end %>
   <% elsif @thispage %>
     <li class="divider"></li>

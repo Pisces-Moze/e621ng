@@ -1,0 +1,11 @@
+<%= link_to novel_path(book), class: "nvx-rail-card" do %>
+  <span class="nvx-rail-cover">
+    <% if book.published_cover_id %>
+      <%= image_tag cover_novel_path(book), alt: "", loading: "lazy" %>
+    <% else %>
+      <span class="nvx-cover-ph"><%= book.title.first %></span>
+    <% end %>
+  </span>
+  <span class="nvx-rail-title"><%= book.title %></span>
+  <span class="nvx-rail-meta"><%= book.author.pretty_name %></span>
+<% end %>

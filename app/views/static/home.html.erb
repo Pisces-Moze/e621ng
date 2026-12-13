@@ -3,34 +3,51 @@
   <section class="mascot-section"></section>
 
   <section class="home-section home-search-section">
-    <%= form_tag(posts_path, method: "get", id: "home-search-form", class: "empty") do %>
+    <%= form_tag(posts_path, method: "get", id: "home-search-form") do %>
 
       <!-- Primary Searchbar -->
       <div class="home-search">
-        <%= text_field_tag("tags", "", autofocus: "autofocus", placeholder: "Search posts by tag", data: { hotkey: "search", autocomplete: "tag-query" }) %>
-        <%= tag.button(svg_icon(:search), type: "submit", aria: { label: "Search" }) %>
-      </div>
-
-      <!-- Secondary search buttons -->
-      <div class="home-buttons">
-        <a href="<%= posts_path %>" class="st-button" data-tags="">
-          <%= svg_icon(:sparkles) %>
-          <span>Latest</span>
-        </a>
-        <a href="<%= posts_path(tags: "order:hot") %>" class="st-button" data-tags="order:hot">
-          <%= svg_icon(:flame) %>
-          <span>Popular</span>
-        </a>
+        <%= text_field_tag("tags", "", placeholder: "按标签搜索作品", aria: { label: "按标签搜索作品" }, data: { hotkey: "search", autocomplete: "tag-query" }) %>
+        <%= tag.button(svg_icon(:search), type: "submit", aria: { label: "搜索" }) %>
       </div>
     <% end %>
   </section>
+
+  <nav class="home-section home-discover" aria-label="浏览内容">
+    <div class="home-discover-group" role="group" aria-labelledby="home-media-label">
+      <h2 id="home-media-label"><%= svg_icon(:images, aria: { hidden: true }) %>图片与视频</h2>
+      <div class="home-buttons">
+        <a href="<%= posts_path %>" class="st-button" data-tags="">
+          <%= svg_icon(:clock_fading, aria: { hidden: true }) %><span>最新</span>
+        </a>
+        <a href="<%= posts_path(tags: "order:hot") %>" class="st-button" data-tags="order:hot">
+          <%= svg_icon(:flame, aria: { hidden: true }) %><span>热门</span>
+        </a>
+        <%= link_to recommendation_entry_path(recommendations_path), class: "st-button home-recommendations", aria: { label: "推荐图片与视频" } do %>
+          <%= svg_icon(:sparkles, aria: { hidden: true }) %><span>推荐</span>
+        <% end %>
+      </div>
+    </div>
+
+    <div class="home-discover-group" role="group" aria-labelledby="home-novels-label">
+      <h2 id="home-novels-label"><%= svg_icon(:library, aria: { hidden: true }) %>小说</h2>
+      <div class="home-buttons">
+        <%= link_to novels_path, class: "st-button", aria: { label: "小说书库" } do %>
+          <%= svg_icon(:library, aria: { hidden: true }) %><span>书库</span>
+        <% end %>
+        <%= link_to recommendation_entry_path(recommendations_novels_path), class: "st-button home-recommendations", aria: { label: "推荐小说" } do %>
+          <%= svg_icon(:sparkles, aria: { hidden: true }) %><span>推荐</span>
+        <% end %>
+      </div>
+    </div>
+  </nav>
 
   <% if Setting.trends_displayed? %>
   <section class="home-section search-rising-list hidden" id="home-trends">
     <h3 aria-controls="home-trends" aria-expanded="false">
       <%= svg_icon(:trending_up) %>
-      Trending
-      <button id="hide-trends" class="st-button" aria-label="Hide trending">
+      热门趋势
+      <button id="hide-trends" class="st-button" aria-label="隐藏趋势">
         <%= svg_icon(:chevron_down) %>
       </button>
     </h3>
@@ -38,21 +55,21 @@
   </section>
   <% end %>
 
-  <% if news_update = NewsUpdate.recent %>
+  <% if news_update = @home_news %>
     <section class="home-section">
       <div class="news-excerpt dtext-container"><%= format_text(news_update.message.lines.first, allow_color: true) %></div>
-      <div class="previous-news-link"><%= link_to "Click here for previous news", news_updates_path %></div>
+      <div class="previous-news-link"><%= link_to "查看过往公告", news_updates_path %></div>
     </section>
   <% end %>
 
   <section class="home-footer-top">
     <div id="mascot-artist">
       <% if @mascot_artist_name.present? && @mascot_artist_url.present? %>
-        Mascot by <a href="<%= @mascot_artist_url %>" target="_blank" rel="noopener noreferrer"><%= @mascot_artist_name %></a>
+        吉祥物作者 <a href="<%= @mascot_artist_url %>" target="_blank" rel="noopener noreferrer"><%= @mascot_artist_name %></a>
       <% end %>
     </div>
     <button type="button" id="mascot-swap" class="st-button" style="visibility: hidden;">
-      Swap Mascot
+      切换吉祥物
     </button>
     <noscript>
       <style type="text/css">
@@ -65,15 +82,15 @@
       <% Post.fast_count.to_s.each_char do |x| -%><%= image_tag("counter/#{x}.svg", alt: x, width: 29, height: 64) %><% end -%>
     </div>
     <div class="home-footer-links">
-      <%= link_to "Takedowns", takedown_static_path %>
+      <%= link_to "申请下架", takedown_static_path %>
       <span class="separator"></span>
-      <%= link_to "Contact Us", contact_path %>
+      <%= link_to "联系我们", contact_path %>
       <span class="separator"></span>
-      <%= link_to "Advertising", help_page_path(id: "advertising") %>
+      <%= link_to "广告合作", help_page_path(id: "advertising") %>
       <br />
-      <%= link_to "Terms of Use", terms_of_use_path, rel: "terms-of-service" %>
+      <%= link_to "使用条款", terms_of_use_path, rel: "terms-of-service" %>
       <span class="separator"></span>
-      <%= link_to "Privacy", privacy_policy_path, rel: "privacy-policy" %>
+      <%= link_to "隐私政策", privacy_policy_path, rel: "privacy-policy" %>
     </div>
   </section>
 </div></div>

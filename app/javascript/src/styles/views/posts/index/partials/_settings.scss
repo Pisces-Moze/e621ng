@@ -68,11 +68,14 @@
   .ssc-desktop-only { display: none;}
 }
 
+.rating-toggle.stm-toggle {
+  input[value="s"] + label { background-color: palette.color("background-green"); color: white; }
+  input[value="q"] + label { background-color: palette.color("background-yellow"); color: white; }
+  input[value="e"] + label { background-color: palette.color("background-red"); color: white; }
+}
+
 #advanced-search-container {
   .ssc-body.stm-toggle {
-    input[value="s"] + label { background-color: palette.color("background-green"); color: white; }
-    input[value="q"] + label { background-color: palette.color("background-yellow"); color: white; }
-    input[value="e"] + label { background-color: palette.color("background-red"); color: white; }
     input:not(:checked) + label { opacity: 0.5; }
 
     input[type="checkbox"]:checked + label              { border-radius: 0; }

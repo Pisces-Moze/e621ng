@@ -14,8 +14,12 @@ $font-stack: "Roboto", Verdana, Geneva, sans-serif;
 
 section.posts-container {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
+
+  @media (min-width: 600px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 
   // Dynamic grid
   // On mobile, the grid is driven by the column count, although thumbnails are still limited
@@ -278,6 +282,9 @@ article.thumbnail .thm-duration {
   border-radius: 0.25rem 0 0 0.25rem;
 }
 article.thumbnail.no-type-badges .thm-duration { display: none; }
+
+article.thumbnail > .thumbnail-retry { margin: .25rem 0; }
+article.thumbnail.blacklisted > .thumbnail-retry { display: none; }
 
 // Extra info (IQDB, pools)
 article.thumbnail .thm-extra {

@@ -1,1 +1,9 @@
-<%= tag.article(**article_attributes) %>
+<%= tag.article(**article_attributes) do %>
+  <% if @upstream_avatar %>
+    <%= link_to user_path(user) do %>
+      <%= image_tag @upstream_avatar, alt: user.pretty_name, loading: "lazy", data: { retry_avatar: true }, width: 100, height: 100, style: "width:100%;height:100%;object-fit:cover" %>
+    <% end %>
+  <% elsif post_id.nil? %>
+    <%= link_to initial, user_path(user), aria: { label: user.pretty_name }, style: "display:grid;place-items:center;width:100%;height:100%;aspect-ratio:1;background:#303743;color:#fff;font-size:2em;font-weight:600" %>
+  <% end %>
+<% end %>

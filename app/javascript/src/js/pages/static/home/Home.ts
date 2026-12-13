@@ -8,22 +8,9 @@ class Home {
     const tags = document.getElementById("tags") as HTMLInputElement;
     if (!form || !tags) return;
 
-    let isEmpty = !tags.value;
-    let wasEmpty = isEmpty;
-    // Start in default state, switch to non-empty if tags are pre-filled (ex. from navigating back to the page)
-    if (!isEmpty) form.classList.remove("empty");
-
-    tags.addEventListener("input", () => {
-      wasEmpty = isEmpty;
-      isEmpty = !tags.value;
-
-      if (isEmpty && !wasEmpty) form.classList.add("empty");
-      else if (!isEmpty && wasEmpty) form.classList.remove("empty");
-    });
-
-    for (const link of document.querySelectorAll<HTMLAnchorElement>(".home-buttons a")) {
+    for (const link of document.querySelectorAll<HTMLAnchorElement>(".home-buttons a[data-tags]")) {
       link.addEventListener("click", (event) => {
-        if (isEmpty) return; // Act like regular links
+        if (!tags.value) return; // Act like regular links
 
         event.preventDefault();
         const extraTags = link.getAttribute("data-tags");

@@ -44,7 +44,7 @@ module Staff
             respond_to do |format|
               format.html do
                 flash[:notice] = "Post ##{@post.id} is already deleted"
-                redirect_to(post_path(@post, q: params[:q].presence))
+                redirect_to(catalog_post_path(@post, q: params[:q].presence))
               end
               format.json { render json: { reason: "Post ##{@post.id} is already deleted" }, status: 409 }
             end
@@ -76,7 +76,7 @@ module Staff
         end
 
         respond_with(@post) do |format|
-          format.html { redirect_to(post_path(@post, q: params[:q].presence)) }
+          format.html { redirect_to(catalog_post_path(@post, q: params[:q].presence)) }
         end
       end
 
@@ -96,7 +96,7 @@ module Staff
           @post.give_favorites_to_parent
           @post.give_post_sets_to_parent
         end
-        redirect_to(post_path(@post))
+        redirect_to(catalog_post_path(@post))
       end
 
       def expunge
@@ -121,7 +121,7 @@ module Staff
       def ai_check
         @post = ::Post.find(params[:id])
         @ai_result = @post.check_for_ai_content
-        redirect_back fallback_location: post_path(@post)
+        redirect_back fallback_location: catalog_post_path(@post)
       end
 
       def previous_owners

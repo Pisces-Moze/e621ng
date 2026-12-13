@@ -1,0 +1,82 @@
+<% stats = @stats || {} %>
+<% filters = request.query_parameters.except("page") %>
+<% current_page = params[:page].to_s.to_i %>
+<% rank_view = %w[rating favorites reads hot comments].include?(@sort) %>
+<% nav_active = rank_view ? :rank : :index %>
+<% content_for(:page_title) { rank_view ? "排行榜" : "小说书城" } %>
+<div class="nvx-app nvx-index">
+  <%= render "nav_linpx", active: nav_active, bar_title: rank_view ? "排行榜" : "小说书城" %>
+
+  <main class="nvx-main">
+    <div class="nvx-main-inner">
+      <% if rank_view %>
+        <h1 class="nvx-page-title">排行榜</h1>
+      <% end %>
+
+      <section class="nvx-hero" aria-label="搜索小说">
+        <div class="nvx-hero-card">
+          <div class="nvx-hero-brand">
+            <span class="nvx-hero-logo"><img src="/favicon-96x96.png" alt="" width="32" height="32" decoding="async"></span>
+            <div>
+              <strong>P621 小说</strong>
+              <span>搜索书名、简介或标签</span>
+            </div>
+          </div>
+          <%= render "filters", destination: novels_path, keep_tag: true, submit_text: "搜索" %>
+        </div>
+        <div class="nvx-ad" role="complementary" aria-label="广告位"><span>广告位</span></div>
+      </section>
+
+      <% if @novels.any? && current_page <= 1 && @sort == "latest" && filters.except("sort").empty? %>
+        <section class="nvx-section" aria-label="最新小说">
+          <div class="nvx-section-head">
+            <h2>最新小说</h2>
+            <%= link_to "查看全部 ›", novels_path(sort: "latest"), class: "nvx-more" %>
+          </div>
+          <div class="nvx-rail">
+            <%= render partial: "rail_card", collection: @novels.sort_by { |book| -book.published_at.to_i }.first(10), as: :book %>
+          </div>
+        </section>
+      <% end %>
+
+      <%= render "tag_strip", tags: @browse_tags, destination: :novels_path, filters: filters %>
+
+      <section class="nvx-section" aria-label="作品列表">
+        <div class="nvx-section-head">
+          <h2>
+            <% if @active_tag.present? %>
+              标签：<%= params[:tag] %>
+            <% elsif @query.present? %>
+              搜索：<%= @query %>
+            <% elsif rank_view %>
+              上榜作品
+            <% else %>
+              全部作品
+            <% end %>
+          </h2>
+        </div>
+
+        <% if @login_hidden_count.to_i.positive? %>
+          <p class="nvx-empty" role="status"><%= @login_hidden_count %> 部小说需要登录后才可浏览，已从结果中隐藏。
+            <%= link_to "登录后查看", new_session_path(url: request.fullpath) %>
+          </p>
+        <% end %>
+        <% if @novels.any? %>
+          <div class="nvx-list">
+            <%= render partial: "card", collection: @novels, as: :book, locals: { stats: stats } %>
+          </div>
+        <% else %>
+          <p class="nvx-empty">暂无符合条件的作品。</p>
+        <% end %>
+
+        <% if @previous_page || @next_page %>
+          <nav class="nvx-pager" aria-label="分页">
+            <%= link_to "上一页", novels_path(filters.merge("page" => @previous_page)), class: "nvx-pager-btn" if @previous_page %>
+            <span class="nvx-pager-now">第 <%= current_page.positive? ? current_page : 1 %> 页</span>
+            <%= link_to "下一页", novels_path(filters.merge("page" => @next_page)), class: "nvx-pager-btn" if @next_page %>
+          </nav>
+        <% end %>
+      </section>
+    </div>
+  </main>
+</div>

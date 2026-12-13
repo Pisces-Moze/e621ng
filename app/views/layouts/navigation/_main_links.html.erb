@@ -1,13 +1,28 @@
+<%# =============================================================================
+     公共主导航主菜单。
+     结构改版：把 8 个主链接按语义分成「浏览」与「社区」两组，用无交互的
+     <li class="nav-group-sep"> 作为视觉分隔。
+     每个链接仍由 decorated_nav_link_to 生成 <li id="nav-*"> + <a id="nav-*-link">，
+     id/class/data 与既有脚本完全一致，仅新增分组分隔项做视觉分区。
+     ============================================================================= %>
 <% if CurrentUser.user.is_logged_out? %>
   <%= decorated_nav_link_to("Log In", :log_in, new_session_path, class: "nav-hidden") %>
 <% else %>
   <%= decorated_nav_link_to("Profile", :user, user_path(CurrentUser.user), class: "nav-hidden") %>
 <% end %>
-<%= decorated_nav_link_to("Artists", :brush, artists_path) %>
+
+<%# —— 浏览 —— %>
 <%= decorated_nav_link_to("Posts", :images, posts_path) %>
+<% if CurrentUser.user.is_logged_in? %>
+  <li id="nav-p6"><%= link_to p6_path, id: "nav-p6-link" do %><%= svg_icon(:play) %> <span>p6+</span><% end %></li>
+<% end %>
 <%= decorated_nav_link_to("Pools", :library, gallery_pools_path) %>
 <%= decorated_nav_link_to("Sets", :group, post_sets_path) %>
+
+<%# —— 社区 —— %>
+<li class="nav-group-sep" aria-hidden="true"></li>
+<%= decorated_nav_link_to("Artists", :brush, artists_path) %>
 <%= decorated_nav_link_to("Tags", :tags, tags_path) %>
-<%= decorated_nav_link_to("Blips", :megaphone, blips_path) %>
 <%= decorated_nav_link_to("Comments", :message_square, comments_path) %>
+<%= decorated_nav_link_to("Blips", :megaphone, blips_path) %>
 <%= decorated_nav_link_to("Forum", :lectern, forums_path, class: (CurrentUser.has_forum_been_updated? ? "notification" : nil)) %>

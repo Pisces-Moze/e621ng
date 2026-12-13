@@ -1,102 +1,102 @@
 <div class="profile-section hidden pending" name="StaffStats" role="button" aria-expanded="false">
   <div class="profile-section-header">
     <%= svg_icon(:chevron_down) %>
-    <span>Staff Info</span>
+    <span>站务信息</span>
   </div>
   <div class="profile-section-body profile-staff-info">
     <% if presenter.previous_names(self).present? %>
-      <h4 class="block">Previous Names</h4>
+      <h4 class="block">曾用名</h4>
       <span class="block"><%= presenter.previous_names(self) %> -> <%= user.name %></span>
     <% end %>
 
     <% if CurrentUser.is_admin? %>
-      <h4>Email</h4>
+      <h4>邮箱</h4>
       <span>
         <%= user.email %>
         <%= email_domain_search(user.email) %>
       </span>
 
-      <h4>Last IP & Login Time</h4>
+      <h4>最后 IP 与登录时间</h4>
 
-      <span><%= link_to_ip(user.last_ip_addr) %> | <%= user.last_logged_in_at ? compact_date(user.last_logged_in_at) : "(none)" %></span>
+      <span><%= link_to_ip(user.last_ip_addr) %> | <%= user.last_logged_in_at ? compact_date(user.last_logged_in_at) : "（无）" %></span>
     <% elsif CurrentUser.is_staff? %>
-      <h4>Last Login Time</h4>
+      <h4>最后登录时间</h4>
 
-      <span><%= user.last_logged_in_at ? compact_date(user.last_logged_in_at) : "(none)" %></span>
+      <span><%= user.last_logged_in_at ? compact_date(user.last_logged_in_at) : "（无）" %></span>
     <% end %>
 
     <% if CurrentUser.is_moderator? %>
-      <h4>Votes</h4>
+      <h4>投票</h4>
       <span>
-        <%= link_to "Posts", action: "index", controller: "post_votes", search: { user_name: user.name } %>
-        | <%= link_to "Comments", action: "index", controller: "comment_votes", search: { user_name: user.name } %>
+        <%= link_to "作品", action: "index", controller: "post_votes", search: { user_name: user.name } %>
+        | <%= link_to "评论", action: "index", controller: "comment_votes", search: { user_name: user.name } %>
       </span>
     <% end %>
 
-    <h4>Pending</h4>
+    <h4>待处理</h4>
     <span>
-      <%= link_to "Posts", posts_path(tags: "user:#{user.name} status:pending") %>
-      | <%= link_to "Replacements", post_replacements_path(search: { creator_name: user.name, status: "pending" }) %>
+      <%= link_to "作品", posts_path(tags: "user:#{user.name} status:pending") %>
+      | <%= link_to "替换", post_replacements_path(search: { creator_name: user.name, status: "pending" }) %>
     </span>
 
     <% if CurrentUser.is_janitor? %>
-      <h4>Uploads</h4>
+      <h4>上传</h4>
       <span>
         <% if user.no_uploading %>
-          <%= link_to "Disabled", toggle_uploads_user_path(user), class: "text-red text-bold" %>
+          <%= link_to "已停用", toggle_uploads_user_path(user), class: "text-red text-bold" %>
         <% else %>
-          <%= link_to "Enabled", toggle_uploads_user_path(user) %>
+          <%= link_to "已启用", toggle_uploads_user_path(user) %>
         <% end %>
         <% if user.can_upload_free? %>
-          | <span class="text-bold" title="Unrestricted uploads manually granted by an admin. Change via the staff edit page.">Unrestricted</span>
+          | <span class="text-bold" title="由管理员手动授予的无限制上传，可在站务编辑页修改。">无限制</span>
         <% end %>
         <% if !Danbooru.config.upload_karma_free_threshold.nil? && (user.upload_karma_level >= Danbooru.config.upload_karma_free_threshold || user.no_karma_free) %>
           | 
           <% if user.no_karma_free %>
-            <%= link_to "Limited", toggle_karma_free_user_path(user), class: "text-red text-bold" %>
+            <%= link_to "受限", toggle_karma_free_user_path(user), class: "text-red text-bold" %>
           <% else %>
-            <%= link_to "Unlimited", toggle_karma_free_user_path(user) %>
+            <%= link_to "无限制", toggle_karma_free_user_path(user) %>
           <% end %>
         <% end %>
-        | <%= link_to "Refresh counts", fix_counts_user_path(user) %>
+        | <%= link_to "刷新计数", fix_counts_user_path(user) %>
       </span>
     <% end %>
 
     <% if CurrentUser.is_moderator? %>
-      <h4>Cleanup</h4>
+      <h4>清理</h4>
       <span>
-        <%= link_to "Cleanup Page", staff_user_cleanup_path(user) %>
+        <%= link_to "清理页面", staff_user_cleanup_path(user) %>
       </span>
 
-      <h4>Alts</h4>
+      <h4>小号</h4>
       <span>
-        <%= link_to "Search", staff_user_alts_path(user_id: user.id) %>
+        <%= link_to "搜索", staff_user_alts_path(user_id: user.id) %>
       </span>
     <% end %>
 
     <% if CurrentUser.is_admin? %>
-      <h4>Favorites</h4>
+      <h4>收藏</h4>
       <span>
-        <%= link_to "Remove all", flush_favorites_user_path(user), method: :post, data: { confirm: "Are you certain that you want to clear this user's favorites?\nTHIS IS IRREVERSIBLE." } %>
+        <%= link_to "全部清除", flush_favorites_user_path(user), method: :post, data: { confirm: "确定要清除该用户的全部收藏吗？\n此操作不可撤销。" } %>
       </span>
 
       <% if user.has_custom_style? %>
-        <h4>Custom CSS</h4>
-        <span>Enabled</span>
+        <h4>自定义 CSS</h4>
+        <span>已启用</span>
       <% end %>
     <% end %>
 
     <% if CurrentUser.is_bd_auditor? %>
-      <h4>DMails</h4>
+      <h4>私信</h4>
       <span>
-        <%= link_to "Audit", staff_user_dmails_path(user) %>
+        <%= link_to "审查", staff_user_dmails_path(user) %>
       </span>
     <% end %>
 
     <% if CurrentUser.is_bd_staff? && !user.is_staff? && !user.name.match?(/\Auser_#{user.id}~*\z/) %>
-      <h4>Delete User</h4>
+      <h4>删除用户</h4>
       <span>
-        <%= link_to "Delete", anonymize_staff_user_path(user) %>
+        <%= link_to "删除", anonymize_staff_user_path(user) %>
       </span>
     <% end %>
   </div>

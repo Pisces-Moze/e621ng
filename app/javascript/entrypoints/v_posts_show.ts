@@ -21,17 +21,21 @@ import RelationshipPreview from "@/pages/posts/show/RelationshipPreview";
 import ReownerDialog from "@/pages/posts/show/ReownerDialog";
 import PostsShowToolbar from "@/pages/posts/show/toolbar";
 import Recommended from "@/pages/posts/show/Recommended";
+import trackRecommendationDwell from "@/pages/posts/show/RecommendationDwell";
 import RemoveFromSetLinks from "@/pages/posts/show/RemoveFromSetLinks";
 import TagEditor from "@/pages/posts/show/TagEditor";
 import PostResizer from "@/pages/posts/show/Resizer";
 import SwipeGestureHandler from "@/pages/posts/show/SwipeGestureHandler";
 import PostVideo from "@/pages/posts/show/Video";
+import prefetchNextWorks from "@/pages/posts/show/NextWorksPrefetch";
 
 
 import "@/pages/post_flags/post_flags"; // We only need expandable notes from here
 
 State.onReady(() => {
+  prefetchNextWorks();
   void BlacklistedImage.instance;
+  trackRecommendationDwell();
   void PostMobileLayout.instance;
   void Note.instance;
   void PostsShowToolbar.instance;

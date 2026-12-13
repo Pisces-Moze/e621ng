@@ -2,7 +2,7 @@
 @use "base/breakpoints";
 
 body.c-static.a-home {
-  background: #012e57; // I am certain this was needed for something
+  background: #012e57; // Fallback for browsers without CSS variable support
   background-color: theme.get("bg-color", #012e57);
   position: relative;
 
@@ -22,6 +22,7 @@ body.c-static.a-home {
     align-items: center;
     gap: 0.5rem;
     max-width: 470px;
+    margin-inline: auto;
   }
 
 
@@ -75,7 +76,6 @@ body.c-static.a-home {
   // Search
   .home-search {
     display: flex;
-    margin-bottom: 1rem;
 
     input[type="text"] {
       flex: 1;
@@ -112,26 +112,54 @@ body.c-static.a-home {
     }
   }
 
-  .home-buttons {
-    display: flex;
-    gap: 0.5rem;
+  .home-discover {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.875rem 1rem;
+    text-align: left;
 
-    a {
-      flex: 1;
-      font-size: 0.85rem;
-
-      svg {
-        height: 1.25rem;
-        width: 1.25rem;
-        padding: 0.375rem;
-        color: #e8c446;
-      }
-      span { flex: unset; }
+    @media (min-width: 34rem) {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     }
   }
 
-  #home-search-form:not(.empty) .home-buttons a span::before {
-    content: "Search ";
+  .home-discover-group h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin: 0 0 0.5rem;
+    color: theme.color("text");
+    font-size: 0.875rem;
+    line-height: 1.25;
+
+    svg { width: 1rem; height: 1rem; }
+  }
+
+  .home-buttons {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0.375rem;
+
+    a.st-button {
+      display: flex;
+      justify-content: center;
+      gap: 0.25rem;
+      min-height: 2.75rem;
+      margin: 0;
+      padding: 0.25rem;
+      white-space: nowrap;
+
+      svg {
+        flex: none;
+        width: 1rem;
+        height: 1rem;
+        color: theme.color("link");
+      }
+
+      span { flex: none; }
+    }
+
   }
 
 
@@ -158,7 +186,7 @@ body.c-static.a-home {
   }
 
   .home-footer-bottom {
-    background: #1f3c67;
+    background: theme.color("section");
     text-align: center;
 
     margin-top: -0.5rem;
@@ -192,5 +220,109 @@ body.c-static.a-home {
         bottom: 0.25em;
       }
     }
+  }
+
+  // Unified interaction & focus states (shared accent with the post page)
+  .home-buttons a.st-button,
+  .home-search button[type="submit"] {
+    &:focus-visible {
+      outline: 2px solid theme.color("link");
+      outline-offset: 2px;
+    }
+  }
+
+  .home-buttons a.st-button {
+    border-color: color-mix(in srgb, #{theme.color("link")} 36%, #{theme.color("foreground")});
+
+    &.home-recommendations {
+      border-color: theme.color("link");
+    }
+
+    &:hover {
+      border-color: theme.color("link");
+      background-color: color-mix(in srgb, #{theme.color("link")} 14%, #{theme.color("section")});
+    }
+  }
+}
+
+// Home entrance: elements rise into place once, with a small stagger.
+// Kept CSS-only so it works before any JS module has loaded.
+@keyframes home-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes home-rise-small {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body.c-static.a-home {
+    .mascot-section {
+      animation: home-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .home-search-section {
+      animation: home-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+    }
+
+    .home-discover {
+      animation: home-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+    }
+
+    .home-buttons a.st-button {
+      animation: home-rise-small 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .home-discover-group:nth-child(1) .home-buttons a.st-button:nth-child(1) { animation-delay: 0.28s; }
+    .home-discover-group:nth-child(1) .home-buttons a.st-button:nth-child(2) { animation-delay: 0.34s; }
+    .home-discover-group:nth-child(1) .home-buttons a.st-button:nth-child(3) { animation-delay: 0.4s; }
+    .home-discover-group:nth-child(2) .home-buttons a.st-button:nth-child(1) { animation-delay: 0.38s; }
+    .home-discover-group:nth-child(2) .home-buttons a.st-button:nth-child(2) { animation-delay: 0.44s; }
+
+    .home-footer-top {
+      animation: home-rise 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.48s both;
+    }
+
+    .home-footer-bottom {
+      animation: home-rise-small 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.56s both;
+    }
+  }
+}
+
+// Small tactile details on top of the existing button/search styles.
+body.c-static.a-home {
+  .home-search input[type="text"]:focus {
+    box-shadow: 0 0 0 3px color-mix(in srgb, #{theme.color("link")} 30%, transparent);
+  }
+
+  .home-search button[type="submit"] svg {
+    transition: transform 0.22s ease;
+  }
+
+  .home-search button[type="submit"]:hover svg,
+  .home-search button[type="submit"]:focus-visible svg {
+    transform: rotate(-7deg) scale(1.08);
+  }
+
+  .home-buttons a.st-button {
+    transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  .home-buttons a.st-button:hover {
+    box-shadow: 0 4px 14px color-mix(in srgb, #{theme.color("link")} 18%, transparent);
   }
 }

@@ -54,7 +54,7 @@ class PostReplacementsController < ApplicationController
       format.json do
         return render json: { success: false, message: @post_replacement.errors.full_messages.join("; ") }, status: 412 if @post_replacement.errors.any?
 
-        render json: { success: true, location: post_path(@post) }
+        render json: { success: true, location: catalog_post_path(@post) }
       end
     end
   end

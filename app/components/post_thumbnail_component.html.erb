@@ -1,7 +1,7 @@
 <%= tag.article(**article_attributes) do %>
   <%# Link & Image %>
   <%= link_to(
-    polymorphic_path(link_target, link_params),
+    (options[:link_target] ? polymorphic_path(link_target, link_params) : catalog_post_path(post, link_params)),
     class: "thm-link",
     data: { hover_text: tooltip_text, file_ext: post.file_ext }
   ) do %>
@@ -12,6 +12,7 @@
         <%= tag.img src: preview_urls[1], alt: alt_text, **image_attributes %>
       <% end %>
     <% end %>
+    <%= helpers.mirror_badges(post.upstream_mirror_post) if post.upstream_mirror_post %>
 
     <% if duration_text %>
       <span class="thm-duration"><%= duration_text %></span>
@@ -35,11 +36,11 @@
       <span class="thm-desc-a">
         <span class="thm-desc-m thm-score thm-score-<%= score_class %>">
           <%= svg_icon(score_icon, width: 16, height: 16) %>
-          <%= shortened_value(post.score) %>
+          <%= shortened_value(post.display_score) %>
         </span>
         <span class="thm-desc-m thm-favorites">
           <%= svg_icon(:star, width: 16, height: 16) %>
-          <%= shortened_value(post.fav_count) %>
+          <%= shortened_value(post.display_fav_count) %>
         </span>
         <span class="thm-desc-m thm-comments">
           <%= svg_icon(:messages_square, width: 16, height: 16) %>

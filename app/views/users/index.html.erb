@@ -1,23 +1,27 @@
 <div id="c-users">
   <div id="a-index">
-    <h1>Users</h1>
-
-    <%= render "search" %>
+    <header class="directory-heading">
+      <h1>用户</h1>
+      <%= render "search" %>
+    </header>
     <table class="striped">
       <thead>
         <tr>
           <th></th>
-          <th>Name</th>
-          <th>Posts</th>
-          <th>Deleted</th>
+          <th>用户名</th>
+          <th>作品</th>
+          <th>已删除</th>
+          <th>评论</th>
+          <th>论坛回复</th>
+          <th>动态</th>
           <% if CurrentUser.is_admin? %>
-            <th>Email</th>
-            <th>Last IP</th>
+            <th>邮箱</th>
+            <th>最后 IP</th>
           <% end %>
-          <th>Notes</th>
-          <th>Edits</th>
-          <th>Level</th>
-          <th>Joined</th>
+          <th>注释</th>
+          <th>编辑</th>
+          <th>等级</th>
+          <th>加入时间</th>
         </tr>
       </thead>
       <tbody>
@@ -25,14 +29,18 @@
           <tr>
             <td>
               <% if CurrentUser.is_admin? %>
-                <%= link_to "Edit", edit_staff_user_path(user) %>
+                <%= link_to "编辑", edit_staff_user_path(user) %>
               <% end %>
             </td>
             <td>
               <%= link_to_user user %>
+              <% if user.upstream_id %><small>上游</small><% end %>
             </td>
-            <td><%= link_to user.post_upload_count, posts_path(:tags => "user:#{user.name}") %></td>
-            <td><%= user.post_deleted_count %></td>
+            <td><%= link_to user.post_upload_count, posts_path(tags: "user:!#{user.id}") %></td>
+            <td><%= link_to user.post_deleted_count, deleted_posts_path(user_id: user.id) %></td>
+            <td><%= link_to user.comment_count, comments_path(search: { creator_id: user.id }, group_by: "comment") %></td>
+            <td><%= link_to user.forum_post_count, forum_posts_path(search: { creator_id: user.id }) %></td>
+            <td><%= link_to user.blip_count, blips_path(search: { creator_id: user.id }) %></td>
             <% if CurrentUser.is_admin? %>
               <td>
                 <%= user.email %>
@@ -40,9 +48,15 @@
               </td>
               <td><%= link_to_ip(user.last_ip_addr) %></td>
             <% end %>
-            <td><%= link_to user.note_version_count, note_versions_path(:search => {:updater_id => user.id}) %></td>
-            <td><%= link_to user.post_update_count, post_versions_path(:search => {:updater_id => user.id}) %></td>
-            <td><%= "(Unactivated)" unless user.is_verified? %> <%= user.level_string %></td>
+            <td>
+              <% if user.upstream_id %>
+                <%= link_to user.directory_note_count, notes_path(search: { creator_id: user.id, is_active: true }) %>
+              <% else %>
+                <%= link_to user.directory_note_count, note_versions_path(search: { updater_id: user.id }) %>
+              <% end %>
+            </td>
+            <td><%= link_to user.post_update_count, user.upstream_id ? user_path(user, history: "post_versions") : post_versions_path(search: { updater_id: user.id }) %></td>
+            <td><%= "（未激活）" unless user.is_verified? %> <%= user.level_string %></td>
             <td><%= compact_time user.created_at %></td>
           </tr>
         <% end %>
@@ -57,5 +71,5 @@
 <%= render "secondary_links" %>
 
 <% content_for(:page_title) do %>
-  Users
+  用户
 <% end %>

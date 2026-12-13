@@ -1,22 +1,22 @@
 <%= form_search(path: users_path) do |f| %>
-  <%= f.input :name_matches, label: "Name", hint: "Use * for wildcard", autocomplete: "user" %>
-  <%= f.input :about_me, label: "About", hint: "Use * for wildcard" %>
-  <%= f.input :avatar_id, label: "Avatar ID" %>
+  <%= f.input :name_matches, label: "用户名", hint: "使用 * 作为通配符", autocomplete: "user" %>
+  <%= f.input :about_me, label: "简介", hint: "使用 * 作为通配符" %>
+  <%= f.input :avatar_id, label: "头像 ID" %>
 
   <% if CurrentUser.is_admin? %>
-    <%= f.input :email_matches, label: "Email", hint: "Use * for wildcard" %>
+    <%= f.input :email_matches, label: "邮箱", hint: "使用 * 作为通配符" %>
   <% end %>
 
-  <%= f.input :level, collection: User.level_hash.to_a, include_blank: "Any" %>
-  <%= f.input :min_level, collection: User.level_hash.to_a, include_blank: "Any" %>
-  <%= f.input :max_level, collection: User.level_hash.to_a, include_blank: "Any" %>
+  <%= f.input :level, collection: User.level_hash.to_a, include_blank: "不限" %>
+  <%= f.input :min_level, collection: User.level_hash.to_a, include_blank: "不限" %>
+  <%= f.input :max_level, collection: User.level_hash.to_a, include_blank: "不限" %>
 
-  <%= f.input :can_approve_posts, label: "Approver?", collection: [%w[Yes true], %w[No false]], include_blank: "Any" %>
-  <%= f.input :can_upload_free, label: "Unrestricted uploads?", collection: [%w[Yes true], %w[No false]], include_blank: "Any" %>
+  <%= f.input :can_approve_posts, label: "审核员？", collection: [%w[是 true], %w[否 false]], include_blank: "不限" %>
+  <%= f.input :can_upload_free, label: "无限制上传？", collection: [%w[是 true], %w[否 false]], include_blank: "不限" %>
 
   <% unless Danbooru.config.upload_karma_free_threshold.nil? %>
-    <%= f.input :can_karma_free, label: "Karma approval bypass?", collection: [%w[Yes true], %w[No false]], include_blank: "Any" %>
+    <%= f.input :can_karma_free, label: "Karma 免审？", collection: [%w[是 true], %w[否 false]], include_blank: "不限" %>
   <% end %>
 
-  <%= f.input :order, collection: [["Name", "name"], ["Upload count", "post_upload_count"], ["Note count", "note_count"], ["Post update count", "post_update_count"], ["Upload karma", "upload_karma"]], include_blank: "Join Date" %>
+  <%= f.input :order, collection: [["用户名", "name"], ["上传数", "post_upload_count"], ["注释数", "note_count"], ["作品编辑数", "post_update_count"], ["上传 Karma", "upload_karma"]], include_blank: "注册时间" %>
 <% end %>

@@ -12,7 +12,15 @@ module UserAvatarUrlCache
   # For cropped avatars, computes inline with no query. For uncropped avatars,
   # caches the post's preview URL to avoid loading the full post on every request.
   def self.get(user)
-    return nil if user.blank? || user.avatar_id.blank?
+    return nil if user.blank?
+    if user.upstream_id && user.avatar_id.blank?
+      UpstreamMirror::Avatars.enqueue([user])
+      return nil if user.upstream_profile_checked_at? && user.upstream_profile["avatar_id"].blank?
+
+      url = "/users/#{user.id}/avatar-image?v=#{user.upstream_profile_checked_at.to_i}"
+      return [url, url]
+    end
+    return nil if user.avatar_id.blank?
 
     if user.has_cropped_avatar?
       sm = Danbooru.config.storage_manager

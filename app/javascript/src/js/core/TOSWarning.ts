@@ -40,6 +40,7 @@ export default class TOSWarning {
     this.termsCheckbox.addEventListener("change", () => this.updateAcceptButton());
 
     this.form.addEventListener("submit", (event) => {
+      if (this.isAccepted && this.form.dataset.announcement) return; // Persist the announcement revision on the server.
       event.preventDefault();
       if (!this.isAccepted) return;
       this.toast?.dismiss(true);
@@ -52,7 +53,8 @@ export default class TOSWarning {
       this.toast = ToastManager.create(TOSWarning.DeclineMessage, { type: "alert" });
     });
 
-    this.ageCheckbox.focus();
+    const initialFocus = this.form.dataset.announcement ? document.getElementById("tos-modal-text") : this.ageCheckbox;
+    initialFocus?.focus();
     this.ageCheckbox.addEventListener("change", () => this.termsCheckbox.focus(), { once: true });
   }
 

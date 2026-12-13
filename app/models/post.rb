@@ -92,6 +92,66 @@ class Post < ApplicationRecord
   has_many :versions, -> {order("post_versions.id ASC")}, :class_name => "PostVersion", :dependent => :destroy
 
   IMAGE_TYPES = %i[original large preview crop]
+  has_one :upstream_mirror_post, foreign_key: :native_post_id, inverse_of: :native_post
+
+  def catalog_number
+    upstream_mirror_post&.public_number || id.to_s
+  end
+
+  def catalog_key
+    upstream_mirror_post&.public_number || self.class.internal_catalog_key(id)
+  end
+
+  def catalog_id
+    key = catalog_key.to_s
+    key.match?(/\A\d+\z/) ? key.to_i : key
+  end
+
+  def self.internal_catalog_key(id)
+    UpstreamMirror::Client.enabled? ? "internal-#{id}" : id
+  end
+
+  def display_score
+    return if score.nil?
+
+    score + upstream_score("total")
+  end
+
+  def display_up_score
+    up_score + upstream_score("up")
+  end
+
+  def display_down_score
+    down_score - upstream_score("down").abs
+  end
+
+  def display_comment_count
+    local_count = comment_count
+    upstream = upstream_mirror_post
+    return local_count unless upstream
+
+    local_count + upstream.upstream_data.fetch("comment_count", upstream.upstream_comments.size).to_i
+  end
+
+  def display_fav_count
+    fav_count + upstream_mirror_post&.upstream_data&.fetch("fav_count", 0).to_i
+  end
+
+  def display_updated_at
+    remote = upstream_mirror_post&.upstream_data&.fetch("updated_at", nil)
+    remote ? Time.iso8601(remote) : updated_at
+  end
+
+  def display_uploaded_at
+    return if upstream_mirror_post && created_at == Time.at(0).utc
+
+    created_at
+  end
+
+  def upstream_score(field)
+    value = upstream_mirror_post&.upstream_data&.fetch("score", nil)
+    value.is_a?(Hash) ? value[field].to_i : 0
+  end
 
   module PostFileMethods
     extend ActiveSupport::Concern
@@ -134,14 +194,20 @@ class Post < ApplicationRecord
     end
 
     def tagged_large_file_url
+      return file_url if upstream_mirror_post
+
       storage_manager.post_file_url(self, :sample)
     end
 
     def file_url
+      return mirror_media_url(:original) if upstream_mirror_post
+
       storage_manager.post_file_url(self)
     end
 
     def download_url
+      return mirror_media_url(:original, download: "1") if upstream_mirror_post
+
       storage_manager.post_download_url(self)
     end
 
@@ -161,6 +227,8 @@ class Post < ApplicationRecord
 
     def sample_url(type = :sample_jpg)
       return file_url unless has_sample?
+      return mirror_media_url(type == :sample_webp ? :sample_webp : :sample) if upstream_mirror_post
+
       storage_manager.post_file_url(self, type)
     end
 
@@ -170,7 +238,15 @@ class Post < ApplicationRecord
     end
 
     def preview_file_url(type = :preview_jpg)
+      if upstream_mirror_post
+        return upstream_mirror_post.preview_url.present? || upstream_mirror_post.cached_at.present? ? mirror_media_url(:preview) : Danbooru.config.blank_preview_url
+      end
+
       storage_manager.post_file_url(self, type)
+    end
+
+    def mirror_media_url(kind, **query)
+      Rails.application.routes.url_helpers.upstream_mirror_media_path(id, kind, **query)
     end
 
     def preview_file_url_pair
@@ -377,6 +453,10 @@ class Post < ApplicationRecord
 
     ### Sample ###
     def has_sample?
+      if upstream_mirror_post && !UpstreamMirror::MediaCache::SAMPLE_EXTENSIONS.include?(file_ext)
+        return false
+      end
+
       @has_sample ||= begin
         if is_video?
           true
@@ -1137,7 +1217,7 @@ class Post < ApplicationRecord
     # Sends a db request to look up the tag data.
     def categorized_tags
       @categorized_tags ||= begin
-        tag_data = Tag.where(name: tag_array).select(:id, :name, :post_count, :category).index_by(&:name)
+        tag_data = Tag.where(name: tag_array).select(:id, :name, :post_count, :mirrored_post_count, :category).index_by(&:name)
         ordered = tag_array.map do |name|
           tag_data[name] || Tag.new(name: name).freeze
         end
@@ -2331,7 +2411,9 @@ class Post < ApplicationRecord
   end
 
   def loginblocked?
-    CurrentUser.user.is_logged_out? && (hide_from_anonymous? || Danbooru.config.user_needs_login_for_post?(self))
+    CurrentUser.user.is_logged_out? &&
+      (hide_from_anonymous? || Danbooru.config.user_needs_login_for_post?(self) ||
+        upstream_mirror_post&.hidden_from_guests?)
   end
 
   def visible?
@@ -2343,7 +2425,7 @@ class Post < ApplicationRecord
   end
 
   def allow_sample_resize?
-    !is_flash?
+    !is_flash? && (!upstream_mirror_post || has_sample?)
   end
 
   def force_original_size?
@@ -2400,7 +2482,7 @@ class Post < ApplicationRecord
     if is_comment_disabled? && !user.is_staff?
       0
     else
-      comment_count
+      display_comment_count
     end
   end
 end

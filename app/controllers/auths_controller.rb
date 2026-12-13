@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class AuthsController < ApplicationController
+  skip_before_action :require_site_account
+
   respond_to :html
 
   def login

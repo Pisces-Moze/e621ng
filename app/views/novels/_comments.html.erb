@@ -1,0 +1,28 @@
+<section id="novel-comments" class="novel-comments">
+  <h2>评论</h2>
+  <%= form_with url: comments_novel_path(@novel), method: :post do %>
+    <%= hidden_field_tag :chapter, chapter_id %>
+    <%= label_tag :novel_comment_body, "写评论" %>
+    <%= text_area_tag :body, nil, id: "novel_comment_body", rows: 3, maxlength: 2000, required: true %>
+    <%= submit_tag "发表评论", class: "st-button" %>
+  <% end %>
+
+  <% if @comments.empty? %><p>暂无评论。</p><% end %>
+  <% @comments.first(25).each do |comment| %>
+    <article id="novel-comment-<%= comment.id %>">
+      <header>
+        <%= link_to comment.user.pretty_name, user_path(comment.user) %>
+        <%= compact_time(comment.created_at) %>
+      </header>
+      <div class="novel-prose novel-prose-plain"><%= comment.body %></div>
+      <% if comment.user_id == CurrentUser.id || CurrentUser.is_moderator? || CurrentUser.is_admin? %>
+        <%= button_to "删除评论", comment_novel_path(@novel, comment_id: comment.id), method: :delete,
+                      params: { chapter: chapter_id }, class: "st-button", form: { data: { confirm: "确认删除这条评论？" } } %>
+      <% end %>
+    </article>
+  <% end %>
+  <% if @comments.size > 25 %>
+    <%= link_to "更早的评论", read_novel_path(@novel, chapter: chapter_id, comments_before: @comments[24].id, anchor: "novel-comments") %>
+  <% end %>
+  <% if params[:comments_before].present? %><%= link_to "返回最新评论", read_novel_path(@novel, chapter: chapter_id, anchor: "novel-comments") %><% end %>
+</section>

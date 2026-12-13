@@ -17,6 +17,7 @@ class TagAliasesController < ApplicationController
 
   def edit
     @tag_alias = TagAlias.find(params[:id])
+    return access_denied if @tag_alias.upstream_id
   end
 
   def update

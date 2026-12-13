@@ -1,0 +1,34 @@
+<% content_for(:page_title) { "作家专区" } %>
+<div class="nv-shell">
+  <%= render "navigation" %>
+
+  <section class="nv-writer-hero">
+    <h1>在 p621 写作</h1>
+    <p>发布作品、连载章节、查看读者阅读与收藏数据。</p>
+    <div class="nv-actions">
+      <%= link_to "进入工作台", mine_novels_path, class: "nv-btn nv-btn--primary" %>
+      <%= button_to "新建作品", novels_path, class: "nv-btn", form: { data: { nv_new: true } } %>
+    </div>
+  </section>
+
+  <% if @status_counts.present? %>
+    <div class="nv-stats">
+      <% { "作品" => @status_counts.values.sum, "草稿" => @status_counts.fetch("draft", 0),
+           "待审核" => @status_counts.fetch("pending", 0), "已发布" => @status_counts.fetch("published", 0) }.each do |label, count| %>
+        <div class="nv-stat"><span><%= label %></span><strong><%= number_with_delimiter(count) %></strong></div>
+      <% end %>
+    </div>
+  <% end %>
+
+  <% if @novels.any? %>
+    <section class="nv-section">
+      <header class="nv-section-head">
+        <h2>最近编辑</h2>
+        <%= link_to "全部作品", mine_novels_path(tab: "works") %>
+      </header>
+      <%= render "writer_works", books: @novels %>
+    </section>
+  <% else %>
+    <p class="nv-empty">还没有作品。点击「新建作品」开始连载。</p>
+  <% end %>
+</div>

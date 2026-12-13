@@ -1,0 +1,25 @@
+<% if @novels.any? %>
+  <div class="novel-shelf">
+    <% @novels.each do |book| %>
+      <% data = book.published_data %>
+      <% reads, ratings, average = @stats.fetch(book.id, [0, 0, nil]) %>
+      <article class="novel-tile">
+        <%= link_to novel_path(book, from_recommendation: (NovelEngagement.token(book, CurrentUser.user) if recommended)), class: "novel-cover-link" do %>
+          <% if book.published_cover_id %>
+            <%= image_tag cover_novel_path(book), loading: "lazy", alt: "", class: "novel-cover" %>
+          <% else %>
+            <span class="novel-cover novel-cover-placeholder" aria-hidden="true"><%= book.title.first %></span>
+          <% end %>
+          <h2><%= book.title %></h2>
+        <% end %>
+        <p><%= render "content_rating", rating: book.published_rating %></p>
+        <p><%= book.author.pretty_name %> · <%= number_with_delimiter(reads) %> 人阅读
+          <% if ratings.positive? %> · <%= average %> / 5 <% end %>
+        </p>
+        <p><%= truncate(data.fetch("synopsis"), length: 90) %></p>
+      </article>
+    <% end %>
+  </div>
+<% else %>
+  <p>暂无小说。</p>
+<% end %>

@@ -59,7 +59,7 @@ class LStorage extends StorageObject {
   // Site themes and other visual options
   // Settings applied to <body> before first paint live in early_settings.json
   Theme = {
-    Main: Early.Theme.Main.default as "bloodlust" | "hexagon" | "hotdog" | "pony" | "serpent",
+    Main: Early.Theme.Main.default as "modern" | "bloodlust" | "forest" | "hexagon" | "hotdog" | "pony" | "serpent",
     Extra: Early.Theme.Extra.default as "aurora" | "autumn" | "fennec" | "hexagon" | "none" | "scales" | "space" | "spring" | "stars" | "winter",
     Palette: Early.Theme.Palette.default as "default" | "deut" | "trit",
     Font: Early.Theme.Font.default as "Verdana" | "Lato" | "Lexend" | "Monospace" | "OpenDyslexic" | "OpenSans" | "ComicSans" | "Papyrus",

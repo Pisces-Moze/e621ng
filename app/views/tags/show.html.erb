@@ -3,7 +3,8 @@
     <h1>Tag: <%= link_to @tag.name, posts_path(:tags => @tag.name), :class => "tag-type-#{@tag.category}" %></h1>
 
     <ul>
-      <li>Count: <%= @tag.post_count %></li>
+      <% if @tag.upstream_id %><li>上游标签编号 #<%= @tag.upstream_id %></li><% end %>
+      <li>Count: <%= @tag.display_post_count %></li>
       <li>Category: <%= @tag.category_name.capitalize %></li>
     </ul>
   </div>
@@ -15,5 +16,5 @@
   Tag - <%= @tag.name %>
 <% end %>
 
-<% description = @tag.wiki_page&.body.present? ? format_plaintext(@tag.wiki_page.body) : "#{@tag.category_name.capitalize} tag with #{@tag.post_count} #{'post'.pluralize(@tag.post_count)}" %>
+<% description = @tag.wiki_page&.body.present? ? format_plaintext(@tag.wiki_page.body) : "#{@tag.category_name.capitalize} tag with #{@tag.display_post_count} #{'post'.pluralize(@tag.display_post_count)}" %>
 <% render(partial: "static/embed", locals: { record: @tag, name: @tag.name, description: description }) %>

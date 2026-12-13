@@ -98,5 +98,6 @@ nav.pagination {
 // Sequential paginator
 nav.pagination.sequential {
   gap: 5rem;
+  &:has(> .current) { gap: clamp(.5rem, 4vw, 2rem); }
   a > span, span > span { display: block; }
 }

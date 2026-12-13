@@ -1,0 +1,87 @@
+<% content_for(:page_title) { @novel.title } %>
+<div class="nvx-app nvx-show">
+  <%= render "readbar", back_path: novels_path, title: @novel.title, right_path: novels_path, right_label: "书城" %>
+
+  <main class="nvx-main">
+    <div class="nvx-reading">
+      <article class="nvx-readhead nvx-detail">
+        <div class="nvx-readhead-cover">
+          <% if @novel.published_cover_id %>
+            <%= image_tag cover_novel_path(@novel), alt: "", width: 160, height: 225 %>
+          <% else %>
+            <span class="nvx-cover-ph"><%= @novel.title.first %></span>
+          <% end %>
+        </div>
+
+        <h1><%= @novel.title %></h1>
+        <p>
+          <% author_url = @novel.published_data["author_url"].to_s.strip %>
+          <% if author_url.present? && Novel.valid_author_url?(author_url) %>
+            <%= link_to @novel.author.pretty_name, author_url, target: "_blank", rel: "noopener noreferrer nofollow", class: "nvx-readhead-author nvx-author-link", title: "打开作者主页" %>
+          <% else %>
+            <span class="nvx-readhead-author"><%= @novel.author.pretty_name %></span>
+          <% end %>
+        </p>
+        <p class="nvx-readhead-meta">
+          <span><%= number_with_delimiter(@novel.published_data.fetch("word_count", 0)) %> 字</span>
+          <span><%= @chapters.size %> 章</span>
+          <span><%= number_with_delimiter(@stats.first) %> 人阅读</span>
+          <span><%= @comment_count %> 条评论</span>
+          <span><%= @favorites_count %> 人收藏</span>
+          <span><%= render "content_rating", rating: @novel.published_rating %></span>
+        </p>
+
+        <% if @novel.tag_groups.any? %>
+          <div class="nvx-readhead-tags">
+            <% @novel.tag_groups.flat_map { |category, names| names.map { |name| [name, category] } }.first(10).each do |name, category| %>
+              <%= link_to name, novels_path(tag: name, category: category), class: "nvx-chip nvx-chip--tag #{novel_tag_category_class(category)}", title: Novel::TAG_CATEGORIES[category] %>
+            <% end %>
+          </div>
+        <% end %>
+
+        <div class="nvx-readhead-synopsis"><%= raw @synopsis_html %></div>
+
+        <div class="nvx-detail-actions">
+          <%= link_to "开始阅读", read_novel_path(@novel, chapter: 1, from_recommendation: @recommendation_token), class: "nvx-btn nvx-btn-primary" %>
+          <% if @progress_chapter %>
+            <%= link_to "继续阅读（第 #{@progress_chapter} 章）",
+                        read_novel_path(@novel, chapter: @chapters.fetch(@progress_chapter - 1).fetch("id"), from_recommendation: @recommendation_token),
+                        class: "nvx-btn" %>
+          <% end %>
+          <% if @novel.author_id == CurrentUser.id %>
+            <%= link_to "继续写作", edit_novel_path(@novel), class: "nvx-btn nvx-btn-ghost" %>
+          <% end %>
+        </div>
+
+        <div class="nvx-statbar">
+          <span>阅读 <b><%= number_with_delimiter(@stats.first) %></b></span>
+          <span>收藏 <b><%= @favorites_count %></b></span>
+          <span>评论 <b><%= @comment_count %></b></span>
+        </div>
+      </article>
+
+      <section class="nvx-chapters" aria-label="目录">
+        <h2>目录 <small>共 <%= @chapters.size %> 章</small></h2>
+        <ol class="nvx-chapter-list">
+          <% @chapters.each_with_index do |chapter, index| %>
+            <li>
+              <%= link_to read_novel_path(@novel, chapter: chapter.fetch("id"), from_recommendation: @recommendation_token) do %>
+                <span class="no">第 <%= index + 1 %> 章</span>
+                <span><%= chapter.fetch("title") %></span>
+              <% end %>
+            </li>
+          <% end %>
+        </ol>
+      </section>
+
+      <% if @related.any? %>
+        <section class="nvx-section" aria-label="同类推荐">
+          <div class="nvx-section-head"><h2>同类推荐</h2></div>
+          <div class="nvx-rail">
+            <%= render partial: "rail_card", collection: @related, as: :book %>
+          </div>
+        </section>
+      <% end %>
+    </div>
+  </main>
+</div>

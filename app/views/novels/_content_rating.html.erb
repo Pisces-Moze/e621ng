@@ -1,0 +1,3 @@
+<span class="novel-content-rating novel-content-rating--<%= rating %>">
+  <%= svg_icon("rating_#{rating}".to_sym) %><%= Novel::CONTENT_RATINGS.fetch(rating) %>
+</span>

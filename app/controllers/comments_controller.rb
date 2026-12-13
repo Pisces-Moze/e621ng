@@ -30,9 +30,11 @@ class CommentsController < ApplicationController
 
   def for_post
     @post = Post.find(params[:id])
+    raise User::PrivilegeError, "Post unavailable" unless Security::Lockdown.post_visible?(@post, CurrentUser.user)
+    raise User::PrivilegeError, "Post unavailable" if @post.upstream_mirror_post && !@post.visible?
     @comments = @post.comments.includes(:creator, :updater).to_a
     Comment.preload_vote_by!(@comments, CurrentUser.id) unless CurrentUser.user&.is_logged_out?
-    comment_html = render_to_string partial: "comments/partials/show/comment", collection: @comments, locals: { post: @post }, formats: [:html]
+    comment_html = render_to_string partial: "comments/partials/index/mixed", locals: { comments: @comments, post: @post }, formats: [:html]
     respond_with do |format|
       format.json do
         render json: { html: comment_html, posts: deferred_posts }
@@ -65,7 +67,7 @@ class CommentsController < ApplicationController
     @comment = Comment.find(params[:id])
     check_editable(@comment)
     @comment.update(comment_params(:update))
-    respond_with_comment(@comment, location: post_path(@comment.post_id))
+    respond_with_comment(@comment, location: catalog_post_path(@comment.post))
   end
 
   def destroy

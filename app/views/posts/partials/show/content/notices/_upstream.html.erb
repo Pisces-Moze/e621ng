@@ -1,0 +1,26 @@
+<% status = mirror.upstream_display_status %>
+<% if status == :deleted %>
+  <% reasons = mirror.upstream_data.dig("removal_review", "reasons").to_a %>
+  <aside class="notice notice-deleted" id="upstream-post-notice" aria-label="上游删除状态">
+    <p><strong>上游已删除此作品。</strong> 本站保留作品记录<%= "与已缓存原件" if mirror.cached_at %>。</p>
+    <% if reasons.any? %>
+      <ul>
+        <% reasons.each do |flag| %>
+          <li>
+            <strong>[上游删除]</strong> <%= flag.fetch("reason") %>
+            <% if flag["creator_id"].to_i.positive? %>
+              · <%= link_to "上游用户 ##{flag["creator_id"]}", "https://e621.net/users/#{flag["creator_id"]}", rel: "noreferrer" %>
+            <% end %>
+            · <%= time_ago_in_words_tagged(Time.iso8601(flag.fetch("created_at"))) %>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p>暂未取得上游公开的删除原因。</p>
+    <% end %>
+  </aside>
+<% elsif status.in?(%i[unavailable media_missing]) %>
+  <aside class="notice notice-flagged" id="upstream-post-notice" aria-label="上游可用状态">
+    <p><strong><%= status == :media_missing ? "上游原件暂不可用。" : "上游暂未找到此作品，系统会定期复查。" %></strong> 本站保留作品记录<%= "与已缓存原件" if mirror.cached_at %>。</p>
+  </aside>
+<% end %>

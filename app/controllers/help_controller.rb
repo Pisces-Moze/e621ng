@@ -3,14 +3,19 @@
 class HelpController < ApplicationController
   respond_to :html, :json
   helper :wiki_pages
-  before_action :admin_only, except: %i[index show list]
+  before_action :admin_only, except: %i[index show list guide]
+
+  def guide
+    render :guide
+  end
 
   def index
     @help = HelpPage.find_by(name: Danbooru.config.help_landing_page)
 
     if @help.nil?
-      render_expected_error(404, "Help page not found")
-      return
+      return render :guide, formats: [:html] unless request.format.json?
+
+      return render_expected_error(404, "帮助页面不存在")
     end
 
     respond_with(@help) do |format|
@@ -24,13 +29,13 @@ class HelpController < ApplicationController
     else
       @help = HelpPage.find_by(name: params[:id])
     end
-    respond_with(@help) do |format|
-      format.html do
-        if @help.blank?
-          redirect_to help_pages_path
-        end
-      end
+    if @help.nil?
+      return redirect_to help_pages_path unless request.format.json?
+
+      return render_expected_error(404, "帮助页面不存在")
     end
+
+    respond_with(@help)
   end
 
   def new
@@ -45,14 +50,14 @@ class HelpController < ApplicationController
 
   def create
     @help = HelpPage.create(help_params)
-    flash[:notice] = "Help page created" if @help.valid?
+    flash[:notice] = "帮助条目已创建" if @help.valid?
     respond_with(@help)
   end
 
   def update
     @help = HelpPage.find(params[:id])
     @help.update(help_params)
-    flash[:notice] = "Help entry updated" if @help.valid?
+    flash[:notice] = "帮助条目已更新" if @help.valid?
     respond_with(@help)
   end
 

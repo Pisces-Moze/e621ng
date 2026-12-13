@@ -464,3 +464,140 @@ body[data-user-can-approve-posts="true"] div#c-posts div.notice.notice-flagged {
   background-color: theme.color("danger-darken-10");
   max-width: unset;
 }
+
+
+// =============================================================================
+// 作品详情页工具栏重排 + 两页配色统一（覆盖 views/posts/show 先引入的样式）
+// 基准：--color-link 强调、--color-section 中性、--ui-radius 圆角、焦点环
+// =============================================================================
+
+#ptbr-wrapper {
+  align-items: center;
+  gap: 0.6rem 0.6rem;
+}
+
+#ptbr-wrapper .ptbr-row {
+  align-items: center;
+  gap: 0.5rem;
+}
+
+// 按钮统一圆角与焦点环（与首页一致）
+#ptbr-wrapper .st-button {
+  border-radius: var(--ui-radius, 0.25rem);
+
+  &:focus-visible {
+    outline: 2px solid theme.color("link");
+    outline-offset: 2px;
+  }
+}
+
+// 投票组：保证移动端不横向溢出
+#ptbr-wrapper .ptbr-vote {
+  flex: none;
+  max-width: 100%;
+}
+
+#ptbr-wrapper .ptbr-score {
+  min-width: 2.75rem;
+}
+
+// 尺寸选择器：深色主题下原生控件可读（黑字深底问题）
+#ptbr-wrapper .ptbr-resize select {
+  color: theme.color("text");
+  background: theme.color("section-lighten-5");
+  border-radius: var(--ui-radius, 0.25rem);
+  color-scheme: light dark;
+
+  option {
+    background: theme.color("foreground");
+    color: theme.color("text");
+  }
+}
+
+// 收藏按钮强调色对齐首页 link 色（保持原有金色 fav 已填状态不变）
+#ptbr-wrapper .ptbr-favorite-button {
+  &:focus-visible {
+    outline: 2px solid theme.color("link");
+    outline-offset: 2px;
+  }
+}
+
+// 编辑 / 全屏 / 更多选项按钮：统一交互态
+#ptbr-wrapper .ptbr-edit-button,
+#ptbr-wrapper .ptbr-fullscreen-button,
+#ptbr-wrapper .ptbr-etc-toggle {
+  &:focus-visible {
+    outline: 2px solid theme.color("link");
+    outline-offset: 2px;
+  }
+}
+
+// 溢出菜单（更多选项）：移动端不超出视口
+#ptbr-wrapper .ptbr-etc-menu {
+  right: 0;
+  max-width: calc(100vw - 2rem);
+}
+
+// 窄屏（≤480px，覆盖 390px）：工具栏按语义分组换行，避免重叠
+@media (max-width: 30rem) {
+  #ptbr-wrapper {
+    justify-content: flex-start;
+    gap: 0.5rem;
+  }
+
+  #ptbr-wrapper .ptbr-row {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  #ptbr-wrapper .ptbr-resize select {
+    max-width: 100%;
+  }
+
+  #ptbr-wrapper .ptbr-notes-button {
+    width: auto;
+    padding: 0 0.75rem;
+  }
+}
+
+// 推荐区按钮：配色统一 + 焦点环 + 移动端 tab 栏不重叠
+.post-recommendations-tabs {
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.post-recommendations-tab-button.st-button,
+.post_recommendations-toggle-button.st-button {
+  border-radius: var(--ui-radius, 0.25rem);
+
+  &:focus-visible {
+    outline: 2px solid theme.color("link");
+    outline-offset: 2px;
+  }
+}
+
+.post_recommendations-toggle-button.st-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-color: color-mix(in srgb, #{theme.color("link")} 36%, #{theme.color("foreground")});
+
+  &:hover {
+    border-color: theme.color("link");
+    background-color: color-mix(in srgb, #{theme.color("link")} 14%, #{theme.color("section")});
+  }
+}
+
+// 窄屏：推荐 tab 按钮不换行溢出，保持一行可读
+@media (max-width: 30rem) {
+  .post-recommendations-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .post-recommendations-tab-button.st-button {
+    flex: none;
+    white-space: nowrap;
+  }
+}

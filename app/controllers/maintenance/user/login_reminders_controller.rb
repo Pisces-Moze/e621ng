@@ -3,6 +3,8 @@
 module Maintenance
   module User
     class LoginRemindersController < ApplicationController
+      skip_before_action :require_site_account
+
       include RecoveryRequestGuard
 
       def new

@@ -244,7 +244,8 @@ CREATE TABLE public.artists (
     updated_at timestamp without time zone NOT NULL,
     other_names text[] DEFAULT '{}'::text[] NOT NULL,
     linked_user_id integer,
-    is_locked boolean DEFAULT false
+    is_locked boolean DEFAULT false,
+    upstream_id bigint
 );
 
 
@@ -461,7 +462,8 @@ CREATE TABLE public.blips (
     updated_at timestamp without time zone NOT NULL,
     warning_type integer,
     warning_user_id integer,
-    updater_id integer
+    updater_id integer,
+    upstream_id bigint
 );
 
 
@@ -576,7 +578,9 @@ CREATE TABLE public.comments (
     is_hidden boolean DEFAULT false NOT NULL,
     is_sticky boolean DEFAULT false NOT NULL,
     warning_type integer,
-    warning_user_id integer
+    warning_user_id integer,
+    upstream_id bigint,
+    upstream_score integer DEFAULT 0 NOT NULL
 );
 
 
@@ -969,7 +973,8 @@ CREATE TABLE public.forum_posts (
     creator_ip_addr inet,
     warning_type integer,
     warning_user_id integer,
-    vote_score numeric
+    vote_score numeric,
+    upstream_id bigint
 );
 
 
@@ -1077,7 +1082,8 @@ CREATE TABLE public.forum_topics (
     updated_at timestamp without time zone NOT NULL,
     category_id integer DEFAULT 0 NOT NULL,
     creator_ip_addr inet NOT NULL,
-    last_bumped_at timestamp without time zone NOT NULL
+    last_bumped_at timestamp without time zone NOT NULL,
+    upstream_id bigint
 );
 
 
@@ -1112,7 +1118,8 @@ CREATE TABLE public.help_pages (
     name character varying NOT NULL,
     wiki_page character varying NOT NULL,
     related character varying DEFAULT ''::character varying NOT NULL,
-    title character varying DEFAULT ''::character varying NOT NULL
+    title character varying DEFAULT ''::character varying NOT NULL,
+    upstream_id bigint
 );
 
 
@@ -1329,7 +1336,8 @@ CREATE TABLE public.notes (
     created_at timestamp without time zone NOT NULL,
     updated_at timestamp without time zone NOT NULL,
     version integer DEFAULT 0 NOT NULL,
-    creator_ip_addr inet NOT NULL
+    creator_ip_addr inet NOT NULL,
+    upstream_id bigint
 );
 
 
@@ -1351,6 +1359,288 @@ CREATE SEQUENCE public.notes_id_seq
 --
 
 ALTER SEQUENCE public.notes_id_seq OWNED BY public.notes.id;
+
+
+--
+-- Name: novel_comments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel_comments (
+    id bigint NOT NULL,
+    novel_id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    body text NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: novel_comments_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.novel_comments_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: novel_comments_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.novel_comments_id_seq OWNED BY public.novel_comments.id;
+
+
+--
+-- Name: novel_covers; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel_covers (
+    id bigint NOT NULL,
+    novel_id bigint NOT NULL,
+    content_type character varying NOT NULL,
+    data bytea NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: novel_covers_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.novel_covers_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: novel_covers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.novel_covers_id_seq OWNED BY public.novel_covers.id;
+
+
+--
+-- Name: novel_engagements; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel_engagements (
+    id bigint NOT NULL,
+    novel_id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    read_at timestamp(6) without time zone,
+    recommended_at timestamp(6) without time zone,
+    rated_at timestamp(6) without time zone,
+    rating integer,
+    reaction integer DEFAULT 0 NOT NULL,
+    reacted_at timestamp(6) without time zone,
+    favorited_at timestamp(6) without time zone,
+    chapters_read text[] DEFAULT '{}'::text[] NOT NULL,
+    CONSTRAINT novel_engagement_rating_range CHECK (((rating IS NULL) OR ((rating >= 1) AND (rating <= 5)))),
+    CONSTRAINT novel_reaction_range CHECK (((reaction >= '-1'::integer) AND (reaction <= 1)))
+);
+
+
+--
+-- Name: novel_engagements_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.novel_engagements_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: novel_engagements_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.novel_engagements_id_seq OWNED BY public.novel_engagements.id;
+
+
+--
+-- Name: novel_recommendation_impressions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel_recommendation_impressions (
+    id bigint NOT NULL,
+    novel_id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    batch character varying(24) NOT NULL,
+    "position" integer NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    clicked_at timestamp(6) without time zone
+);
+
+
+--
+-- Name: novel_recommendation_impressions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.novel_recommendation_impressions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: novel_recommendation_impressions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.novel_recommendation_impressions_id_seq OWNED BY public.novel_recommendation_impressions.id;
+
+
+--
+-- Name: novel_reviews; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel_reviews (
+    id bigint NOT NULL,
+    novel_id bigint NOT NULL,
+    reviewer_id bigint NOT NULL,
+    action character varying NOT NULL,
+    note text,
+    from_status character varying NOT NULL,
+    to_status character varying NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: novel_reviews_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.novel_reviews_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: novel_reviews_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.novel_reviews_id_seq OWNED BY public.novel_reviews.id;
+
+
+--
+-- Name: novel_taggings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel_taggings (
+    id bigint NOT NULL,
+    novel_id bigint NOT NULL,
+    novel_tag_id bigint NOT NULL
+);
+
+
+--
+-- Name: novel_taggings_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.novel_taggings_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: novel_taggings_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.novel_taggings_id_seq OWNED BY public.novel_taggings.id;
+
+
+--
+-- Name: novel_tags; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novel_tags (
+    id bigint NOT NULL,
+    category character varying NOT NULL,
+    name character varying NOT NULL,
+    description text DEFAULT ''::text NOT NULL
+);
+
+
+--
+-- Name: novel_tags_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.novel_tags_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: novel_tags_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.novel_tags_id_seq OWNED BY public.novel_tags.id;
+
+
+--
+-- Name: novels; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.novels (
+    id bigint NOT NULL,
+    author_id bigint NOT NULL,
+    reviewer_id bigint,
+    draft jsonb DEFAULT '{}'::jsonb NOT NULL,
+    published_data jsonb,
+    draft_cover_id bigint,
+    published_cover_id bigint,
+    review_status character varying DEFAULT 'draft'::character varying NOT NULL,
+    review_note text,
+    submitted_at timestamp(6) without time zone,
+    published_at timestamp(6) without time zone,
+    lock_version integer DEFAULT 0 NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    published_rating character varying,
+    deleted_at timestamp(6) without time zone,
+    guest_readable boolean DEFAULT true NOT NULL,
+    CONSTRAINT novel_published_rating CHECK (((((published_rating)::text = ANY ((ARRAY['s'::character varying, 'q'::character varying, 'e'::character varying])::text[])) AND (published_rating IS NOT NULL)) OR ((published_rating IS NULL) AND (published_at IS NULL))))
+);
+
+
+--
+-- Name: novels_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.novels_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: novels_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.novels_id_seq OWNED BY public.novels.id;
 
 
 --
@@ -1503,6 +1793,39 @@ ALTER SEQUENCE public.oauth_openid_requests_id_seq OWNED BY public.oauth_openid_
 
 
 --
+-- Name: p6_video_views; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.p6_video_views (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    post_id bigint NOT NULL,
+    watched_on date NOT NULL,
+    played_ms integer NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: p6_video_views_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.p6_video_views_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: p6_video_views_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.p6_video_views_id_seq OWNED BY public.p6_video_views.id;
+
+
+--
 -- Name: pool_versions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1558,7 +1881,8 @@ CREATE TABLE public.pools (
     post_ids integer[] DEFAULT '{}'::integer[] NOT NULL,
     created_at timestamp without time zone NOT NULL,
     updated_at timestamp without time zone NOT NULL,
-    category character varying DEFAULT 'series'::character varying NOT NULL
+    category character varying DEFAULT 'series'::character varying NOT NULL,
+    upstream_id bigint
 );
 
 
@@ -2103,6 +2427,74 @@ ALTER SEQUENCE public.posts_id_seq OWNED BY public.posts.id;
 
 
 --
+-- Name: recommendation_searches; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.recommendation_searches (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    tag_name character varying NOT NULL,
+    hits integer DEFAULT 1 NOT NULL,
+    seen_at timestamp(6) without time zone NOT NULL,
+    excluded_hits integer DEFAULT 0 NOT NULL,
+    excluded_at timestamp(6) without time zone
+);
+
+
+--
+-- Name: recommendation_searches_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.recommendation_searches_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: recommendation_searches_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.recommendation_searches_id_seq OWNED BY public.recommendation_searches.id;
+
+
+--
+-- Name: recommendation_visits; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.recommendation_visits (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    post_id bigint NOT NULL,
+    seen_at timestamp(6) without time zone NOT NULL,
+    recommended_at timestamp(6) without time zone,
+    dwell_on date,
+    dwell_ms integer
+);
+
+
+--
+-- Name: recommendation_visits_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.recommendation_visits_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: recommendation_visits_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.recommendation_visits_id_seq OWNED BY public.recommendation_visits.id;
+
+
+--
 -- Name: saved_searches; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2278,6 +2670,43 @@ CREATE SEQUENCE public.settings_id_seq
 --
 
 ALTER SEQUENCE public.settings_id_seq OWNED BY public.settings.id;
+
+
+--
+-- Name: site_invitations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.site_invitations (
+    id bigint NOT NULL,
+    code_digest character varying(64) NOT NULL,
+    code_hint character varying(8) NOT NULL,
+    created_by_id bigint,
+    used_by_id bigint,
+    expires_at timestamp(6) without time zone NOT NULL,
+    used_at timestamp(6) without time zone,
+    revoked_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: site_invitations_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.site_invitations_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: site_invitations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.site_invitations_id_seq OWNED BY public.site_invitations.id;
 
 
 --
@@ -2507,7 +2936,8 @@ CREATE TABLE public.tag_aliases (
     post_count integer DEFAULT 0 NOT NULL,
     approver_id integer,
     forum_post_id integer,
-    reason text DEFAULT ''::text NOT NULL
+    reason text DEFAULT ''::text NOT NULL,
+    upstream_id bigint
 );
 
 
@@ -2548,7 +2978,8 @@ CREATE TABLE public.tag_implications (
     approver_id integer,
     forum_post_id integer,
     descendant_names text[] DEFAULT '{}'::text[],
-    reason text DEFAULT ''::text NOT NULL
+    reason text DEFAULT ''::text NOT NULL,
+    upstream_id bigint
 );
 
 
@@ -2685,7 +3116,10 @@ CREATE TABLE public.tags (
     related_tags_updated_at timestamp without time zone,
     created_at timestamp without time zone NOT NULL,
     updated_at timestamp without time zone NOT NULL,
-    is_locked boolean DEFAULT false NOT NULL
+    is_locked boolean DEFAULT false NOT NULL,
+    upstream_post_count integer DEFAULT 0 NOT NULL,
+    mirrored_post_count integer DEFAULT 0 NOT NULL,
+    upstream_id bigint
 );
 
 
@@ -2962,6 +3396,185 @@ CREATE SEQUENCE public.uploads_id_seq
 --
 
 ALTER SEQUENCE public.uploads_id_seq OWNED BY public.uploads.id;
+
+
+--
+-- Name: upstream_community_entries; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.upstream_community_entries (
+    id bigint NOT NULL,
+    kind character varying NOT NULL,
+    upstream_id bigint NOT NULL,
+    parent_id bigint,
+    payload jsonb NOT NULL,
+    projected boolean DEFAULT false NOT NULL
+);
+
+
+--
+-- Name: upstream_community_entries_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.upstream_community_entries_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: upstream_community_entries_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.upstream_community_entries_id_seq OWNED BY public.upstream_community_entries.id;
+
+
+--
+-- Name: upstream_mirror_posts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.upstream_mirror_posts (
+    id bigint NOT NULL,
+    upstream_id bigint NOT NULL,
+    account_scope character varying DEFAULT ''::character varying NOT NULL,
+    upstream_state character varying,
+    checked_at timestamp(6) without time zone,
+    description text,
+    rating character varying,
+    tag_names jsonb DEFAULT '[]'::jsonb NOT NULL,
+    artist_tags jsonb DEFAULT '[]'::jsonb NOT NULL,
+    uploader_id bigint,
+    uploader_name character varying,
+    md5 character varying,
+    file_ext character varying,
+    file_size bigint,
+    original_url text,
+    preview_url text,
+    cached_at timestamp(6) without time zone,
+    preview_cached_at timestamp(6) without time zone,
+    media_retry_at timestamp(6) without time zone,
+    media_error character varying,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    native_post_id integer,
+    native_projected boolean DEFAULT false NOT NULL,
+    upstream_data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    upstream_comments jsonb DEFAULT '[]'::jsonb NOT NULL,
+    comments_checked_at timestamp(6) without time zone,
+    archive_key character varying DEFAULT ''::character varying NOT NULL,
+    native_counted_tags text[],
+    media_attempts integer DEFAULT 0 NOT NULL,
+    media_health jsonb DEFAULT '{}'::jsonb NOT NULL,
+    media_checked_at timestamp(6) without time zone,
+    media_check_at timestamp(6) without time zone,
+    media_check_attempts integer DEFAULT 0 NOT NULL,
+    media_check_error text,
+    preview_retry_at timestamp(6) without time zone,
+    preview_attempts integer DEFAULT 0 NOT NULL,
+    preview_error text
+);
+
+
+--
+-- Name: upstream_mirror_posts_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.upstream_mirror_posts_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: upstream_mirror_posts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.upstream_mirror_posts_id_seq OWNED BY public.upstream_mirror_posts.id;
+
+
+--
+-- Name: upstream_mirror_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.upstream_mirror_settings (
+    id bigint NOT NULL,
+    username character varying,
+    encrypted_credentials text,
+    post_cursor bigint,
+    post_backfill_complete boolean DEFAULT false NOT NULL,
+    tag_cursor bigint,
+    tag_cycle_completed_at timestamp(6) without time zone,
+    last_synced_at timestamp(6) without time zone,
+    last_error text,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    post_change_cursor bigint,
+    idle_after_minutes integer DEFAULT 5 NOT NULL,
+    idle_interval_minutes integer DEFAULT 1 NOT NULL,
+    idle_batch integer,
+    idle_concurrency integer DEFAULT 1 NOT NULL,
+    idle_window_start character varying,
+    idle_window_end character varying,
+    last_idle_cache_at timestamp(6) without time zone,
+    cache_mounts jsonb DEFAULT '[]'::jsonb NOT NULL,
+    sync_controls jsonb DEFAULT '{}'::jsonb NOT NULL,
+    sync_progress jsonb DEFAULT '{}'::jsonb NOT NULL
+);
+
+
+--
+-- Name: upstream_mirror_settings_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.upstream_mirror_settings_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: upstream_mirror_settings_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.upstream_mirror_settings_id_seq OWNED BY public.upstream_mirror_settings.id;
+
+
+--
+-- Name: upstream_mirror_tags; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.upstream_mirror_tags (
+    id bigint NOT NULL,
+    name character varying NOT NULL,
+    category integer NOT NULL,
+    upstream_payload jsonb NOT NULL,
+    native_projected boolean DEFAULT false NOT NULL
+);
+
+
+--
+-- Name: upstream_mirror_tags_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.upstream_mirror_tags_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: upstream_mirror_tags_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.upstream_mirror_tags_id_seq OWNED BY public.upstream_mirror_tags.id;
 
 
 --
@@ -3271,7 +3884,12 @@ furry -rating:s'::text,
     profile_about text DEFAULT ''::text NOT NULL,
     profile_artinfo text DEFAULT ''::text NOT NULL,
     avatar_id integer,
-    custom_title character varying DEFAULT ''::character varying NOT NULL
+    custom_title character varying DEFAULT ''::character varying NOT NULL,
+    upstream_id bigint,
+    upstream_name character varying,
+    upstream_profile jsonb DEFAULT '{}'::jsonb NOT NULL,
+    upstream_profile_checked_at timestamp(6) without time zone,
+    signup_ip_addr inet
 );
 
 
@@ -3353,7 +3971,8 @@ CREATE TABLE public.wiki_pages (
     other_names text[] DEFAULT '{}'::text[] NOT NULL,
     is_deleted boolean DEFAULT false NOT NULL,
     parent character varying,
-    featured_posts integer[] DEFAULT '{}'::integer[] NOT NULL
+    featured_posts integer[] DEFAULT '{}'::integer[] NOT NULL,
+    upstream_id bigint
 );
 
 
@@ -3616,6 +4235,62 @@ ALTER TABLE ONLY public.notes ALTER COLUMN id SET DEFAULT nextval('public.notes_
 
 
 --
+-- Name: novel_comments id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_comments ALTER COLUMN id SET DEFAULT nextval('public.novel_comments_id_seq'::regclass);
+
+
+--
+-- Name: novel_covers id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_covers ALTER COLUMN id SET DEFAULT nextval('public.novel_covers_id_seq'::regclass);
+
+
+--
+-- Name: novel_engagements id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_engagements ALTER COLUMN id SET DEFAULT nextval('public.novel_engagements_id_seq'::regclass);
+
+
+--
+-- Name: novel_recommendation_impressions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_recommendation_impressions ALTER COLUMN id SET DEFAULT nextval('public.novel_recommendation_impressions_id_seq'::regclass);
+
+
+--
+-- Name: novel_reviews id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_reviews ALTER COLUMN id SET DEFAULT nextval('public.novel_reviews_id_seq'::regclass);
+
+
+--
+-- Name: novel_taggings id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_taggings ALTER COLUMN id SET DEFAULT nextval('public.novel_taggings_id_seq'::regclass);
+
+
+--
+-- Name: novel_tags id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_tags ALTER COLUMN id SET DEFAULT nextval('public.novel_tags_id_seq'::regclass);
+
+
+--
+-- Name: novels id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novels ALTER COLUMN id SET DEFAULT nextval('public.novels_id_seq'::regclass);
+
+
+--
 -- Name: oauth_access_grants id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3641,6 +4316,13 @@ ALTER TABLE ONLY public.oauth_applications ALTER COLUMN id SET DEFAULT nextval('
 --
 
 ALTER TABLE ONLY public.oauth_openid_requests ALTER COLUMN id SET DEFAULT nextval('public.oauth_openid_requests_id_seq'::regclass);
+
+
+--
+-- Name: p6_video_views id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.p6_video_views ALTER COLUMN id SET DEFAULT nextval('public.p6_video_views_id_seq'::regclass);
 
 
 --
@@ -3749,6 +4431,20 @@ ALTER TABLE ONLY public.posts ALTER COLUMN change_seq SET DEFAULT nextval('publi
 
 
 --
+-- Name: recommendation_searches id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.recommendation_searches ALTER COLUMN id SET DEFAULT nextval('public.recommendation_searches_id_seq'::regclass);
+
+
+--
+-- Name: recommendation_visits id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.recommendation_visits ALTER COLUMN id SET DEFAULT nextval('public.recommendation_visits_id_seq'::regclass);
+
+
+--
 -- Name: saved_searches id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3781,6 +4477,13 @@ ALTER TABLE ONLY public.search_trends ALTER COLUMN id SET DEFAULT nextval('publi
 --
 
 ALTER TABLE ONLY public.settings ALTER COLUMN id SET DEFAULT nextval('public.settings_id_seq'::regclass);
+
+
+--
+-- Name: site_invitations id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.site_invitations ALTER COLUMN id SET DEFAULT nextval('public.site_invitations_id_seq'::regclass);
 
 
 --
@@ -3907,6 +4610,34 @@ ALTER TABLE ONLY public.upload_whitelists ALTER COLUMN id SET DEFAULT nextval('p
 --
 
 ALTER TABLE ONLY public.uploads ALTER COLUMN id SET DEFAULT nextval('public.uploads_id_seq'::regclass);
+
+
+--
+-- Name: upstream_community_entries id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.upstream_community_entries ALTER COLUMN id SET DEFAULT nextval('public.upstream_community_entries_id_seq'::regclass);
+
+
+--
+-- Name: upstream_mirror_posts id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.upstream_mirror_posts ALTER COLUMN id SET DEFAULT nextval('public.upstream_mirror_posts_id_seq'::regclass);
+
+
+--
+-- Name: upstream_mirror_settings id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.upstream_mirror_settings ALTER COLUMN id SET DEFAULT nextval('public.upstream_mirror_settings_id_seq'::regclass);
+
+
+--
+-- Name: upstream_mirror_tags id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.upstream_mirror_tags ALTER COLUMN id SET DEFAULT nextval('public.upstream_mirror_tags_id_seq'::regclass);
 
 
 --
@@ -4268,6 +4999,70 @@ ALTER TABLE ONLY public.notes
 
 
 --
+-- Name: novel_comments novel_comments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_comments
+    ADD CONSTRAINT novel_comments_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: novel_covers novel_covers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_covers
+    ADD CONSTRAINT novel_covers_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: novel_engagements novel_engagements_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_engagements
+    ADD CONSTRAINT novel_engagements_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: novel_recommendation_impressions novel_recommendation_impressions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_recommendation_impressions
+    ADD CONSTRAINT novel_recommendation_impressions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: novel_reviews novel_reviews_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_reviews
+    ADD CONSTRAINT novel_reviews_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: novel_taggings novel_taggings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_taggings
+    ADD CONSTRAINT novel_taggings_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: novel_tags novel_tags_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_tags
+    ADD CONSTRAINT novel_tags_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: novels novels_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novels
+    ADD CONSTRAINT novels_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: oauth_access_grants oauth_access_grants_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4297,6 +5092,14 @@ ALTER TABLE ONLY public.oauth_applications
 
 ALTER TABLE ONLY public.oauth_openid_requests
     ADD CONSTRAINT oauth_openid_requests_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: p6_video_views p6_video_views_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.p6_video_views
+    ADD CONSTRAINT p6_video_views_pkey PRIMARY KEY (id);
 
 
 --
@@ -4414,6 +5217,22 @@ ALTER TABLE ONLY public.posts
 
 
 --
+-- Name: recommendation_searches recommendation_searches_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.recommendation_searches
+    ADD CONSTRAINT recommendation_searches_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: recommendation_visits recommendation_visits_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.recommendation_visits
+    ADD CONSTRAINT recommendation_visits_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: saved_searches saved_searches_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4459,6 +5278,14 @@ ALTER TABLE ONLY public.search_trends
 
 ALTER TABLE ONLY public.settings
     ADD CONSTRAINT settings_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: site_invitations site_invitations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.site_invitations
+    ADD CONSTRAINT site_invitations_pkey PRIMARY KEY (id);
 
 
 --
@@ -4603,6 +5430,38 @@ ALTER TABLE ONLY public.upload_whitelists
 
 ALTER TABLE ONLY public.uploads
     ADD CONSTRAINT uploads_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: upstream_community_entries upstream_community_entries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.upstream_community_entries
+    ADD CONSTRAINT upstream_community_entries_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: upstream_mirror_posts upstream_mirror_posts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.upstream_mirror_posts
+    ADD CONSTRAINT upstream_mirror_posts_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: upstream_mirror_settings upstream_mirror_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.upstream_mirror_settings
+    ADD CONSTRAINT upstream_mirror_settings_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: upstream_mirror_tags upstream_mirror_tags_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.upstream_mirror_tags
+    ADD CONSTRAINT upstream_mirror_tags_pkey PRIMARY KEY (id);
 
 
 --
@@ -4833,6 +5692,13 @@ CREATE INDEX index_artists_on_other_names ON public.artists USING gin (other_nam
 
 
 --
+-- Name: index_artists_on_upstream_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_artists_on_upstream_id ON public.artists USING btree (upstream_id);
+
+
+--
 -- Name: index_asn_ranges_on_first_ip; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4928,6 +5794,13 @@ CREATE INDEX index_blips_on_lower_body_trgm ON public.blips USING gin (lower((bo
 --
 
 CREATE INDEX index_blips_on_to_tsvector_english_body ON public.blips USING gin (to_tsvector('english'::regconfig, (body)::text));
+
+
+--
+-- Name: index_blips_on_upstream_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_blips_on_upstream_id ON public.blips USING btree (upstream_id);
 
 
 --
@@ -5040,6 +5913,13 @@ CREATE INDEX index_comments_on_post_id ON public.comments USING btree (post_id);
 --
 
 CREATE INDEX index_comments_on_to_tsvector_english_body ON public.comments USING gin (to_tsvector('english'::regconfig, body));
+
+
+--
+-- Name: index_comments_on_upstream_identity; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_comments_on_upstream_identity ON public.comments USING btree (upstream_id, post_id);
 
 
 --
@@ -5218,6 +6098,13 @@ CREATE INDEX index_forum_posts_on_topic_id ON public.forum_posts USING btree (to
 
 
 --
+-- Name: index_forum_posts_on_upstream_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_forum_posts_on_upstream_id ON public.forum_posts USING btree (upstream_id);
+
+
+--
 -- Name: index_forum_subscriptions_on_forum_topic_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5306,6 +6193,20 @@ CREATE INDEX index_forum_topics_on_to_tsvector_english_title ON public.forum_top
 --
 
 CREATE INDEX index_forum_topics_on_updated_at ON public.forum_topics USING btree (updated_at);
+
+
+--
+-- Name: index_forum_topics_on_upstream_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_forum_topics_on_upstream_id ON public.forum_topics USING btree (upstream_id);
+
+
+--
+-- Name: index_help_pages_on_upstream_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_help_pages_on_upstream_id ON public.help_pages USING btree (upstream_id);
 
 
 --
@@ -5407,6 +6308,167 @@ CREATE INDEX index_notes_on_to_tsvector_english_body ON public.notes USING gin (
 
 
 --
+-- Name: index_notes_on_upstream_identity; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_notes_on_upstream_identity ON public.notes USING btree (upstream_id, post_id);
+
+
+--
+-- Name: index_novel_comments_on_novel_id_and_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_novel_comments_on_novel_id_and_id ON public.novel_comments USING btree (novel_id, id);
+
+
+--
+-- Name: index_novel_comments_on_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_novel_comments_on_user_id ON public.novel_comments USING btree (user_id);
+
+
+--
+-- Name: index_novel_covers_on_novel_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_novel_covers_on_novel_id ON public.novel_covers USING btree (novel_id);
+
+
+--
+-- Name: index_novel_engagements_on_novel_id_and_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_novel_engagements_on_novel_id_and_user_id ON public.novel_engagements USING btree (novel_id, user_id);
+
+
+--
+-- Name: index_novel_engagements_on_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_novel_engagements_on_user_id ON public.novel_engagements USING btree (user_id);
+
+
+--
+-- Name: index_novel_engagements_on_user_id_and_favorited_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_novel_engagements_on_user_id_and_favorited_at ON public.novel_engagements USING btree (user_id, favorited_at) WHERE (favorited_at IS NOT NULL);
+
+
+--
+-- Name: index_novel_impressions_on_batch_position; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_novel_impressions_on_batch_position ON public.novel_recommendation_impressions USING btree (user_id, batch, "position");
+
+
+--
+-- Name: index_novel_impressions_on_user_and_time; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_novel_impressions_on_user_and_time ON public.novel_recommendation_impressions USING btree (user_id, created_at);
+
+
+--
+-- Name: index_novel_recommendation_impressions_on_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_novel_recommendation_impressions_on_created_at ON public.novel_recommendation_impressions USING btree (created_at);
+
+
+--
+-- Name: index_novel_recommendation_impressions_on_novel_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_novel_recommendation_impressions_on_novel_id ON public.novel_recommendation_impressions USING btree (novel_id);
+
+
+--
+-- Name: index_novel_reviews_on_novel_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_novel_reviews_on_novel_id ON public.novel_reviews USING btree (novel_id);
+
+
+--
+-- Name: index_novel_reviews_on_novel_id_and_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_novel_reviews_on_novel_id_and_created_at ON public.novel_reviews USING btree (novel_id, created_at);
+
+
+--
+-- Name: index_novel_reviews_on_reviewer_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_novel_reviews_on_reviewer_id ON public.novel_reviews USING btree (reviewer_id);
+
+
+--
+-- Name: index_novel_taggings_on_novel_id_and_novel_tag_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_novel_taggings_on_novel_id_and_novel_tag_id ON public.novel_taggings USING btree (novel_id, novel_tag_id);
+
+
+--
+-- Name: index_novel_taggings_on_novel_tag_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_novel_taggings_on_novel_tag_id ON public.novel_taggings USING btree (novel_tag_id);
+
+
+--
+-- Name: index_novel_tags_on_category_and_name; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_novel_tags_on_category_and_name ON public.novel_tags USING btree (category, name);
+
+
+--
+-- Name: index_novels_on_author_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_novels_on_author_id ON public.novels USING btree (author_id);
+
+
+--
+-- Name: index_novels_on_deleted_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_novels_on_deleted_at ON public.novels USING btree (deleted_at);
+
+
+--
+-- Name: index_novels_on_published_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_novels_on_published_at ON public.novels USING btree (published_at) WHERE (published_at IS NOT NULL);
+
+
+--
+-- Name: index_novels_on_published_rating_and_published_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_novels_on_published_rating_and_published_at ON public.novels USING btree (published_rating, published_at) WHERE (published_at IS NOT NULL);
+
+
+--
+-- Name: index_novels_on_review_status_and_submitted_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_novels_on_review_status_and_submitted_at ON public.novels USING btree (review_status, submitted_at);
+
+
+--
+-- Name: index_novels_on_reviewer_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_novels_on_reviewer_id ON public.novels USING btree (reviewer_id);
+
+
+--
 -- Name: index_oauth_access_grants_on_application_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5477,6 +6539,20 @@ CREATE INDEX index_oauth_openid_requests_on_access_grant_id ON public.oauth_open
 
 
 --
+-- Name: index_p6_video_views_on_user_id_and_post_id_and_watched_on; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_p6_video_views_on_user_id_and_post_id_and_watched_on ON public.p6_video_views USING btree (user_id, post_id, watched_on);
+
+
+--
+-- Name: index_p6_video_views_on_user_id_and_updated_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_p6_video_views_on_user_id_and_updated_at ON public.p6_video_views USING btree (user_id, updated_at);
+
+
+--
 -- Name: index_pool_versions_on_pool_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5537,6 +6613,13 @@ CREATE INDEX index_pools_on_post_ids ON public.pools USING gin (post_ids);
 --
 
 CREATE INDEX index_pools_on_updated_at ON public.pools USING btree (updated_at);
+
+
+--
+-- Name: index_pools_on_upstream_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_pools_on_upstream_id ON public.pools USING btree (upstream_id);
 
 
 --
@@ -5764,6 +6847,13 @@ CREATE UNIQUE INDEX index_posts_on_md5 ON public.posts USING btree (md5);
 
 
 --
+-- Name: index_posts_on_p6_hot_feed; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_posts_on_p6_hot_feed ON public.posts USING btree (is_deleted, hotness DESC, id DESC);
+
+
+--
 -- Name: index_posts_on_parent_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5804,6 +6894,41 @@ CREATE INDEX index_posts_on_uploader_id ON public.posts USING btree (uploader_id
 --
 
 CREATE INDEX index_posts_on_uploader_ip_addr ON public.posts USING btree (uploader_ip_addr);
+
+
+--
+-- Name: index_recommendation_searches_on_user_id_and_seen_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_recommendation_searches_on_user_id_and_seen_at ON public.recommendation_searches USING btree (user_id, seen_at);
+
+
+--
+-- Name: index_recommendation_searches_on_user_id_and_tag_name; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_recommendation_searches_on_user_id_and_tag_name ON public.recommendation_searches USING btree (user_id, tag_name);
+
+
+--
+-- Name: index_recommendation_visits_on_post_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_recommendation_visits_on_post_id ON public.recommendation_visits USING btree (post_id);
+
+
+--
+-- Name: index_recommendation_visits_on_user_id_and_post_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_recommendation_visits_on_user_id_and_post_id ON public.recommendation_visits USING btree (user_id, post_id);
+
+
+--
+-- Name: index_recommendation_visits_on_user_id_and_seen_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_recommendation_visits_on_user_id_and_seen_at ON public.recommendation_visits USING btree (user_id, seen_at);
 
 
 --
@@ -5909,6 +7034,27 @@ CREATE INDEX index_search_trends_on_tag_trigram ON public.search_trends USING gi
 --
 
 CREATE UNIQUE INDEX index_settings_on_var ON public.settings USING btree (var);
+
+
+--
+-- Name: index_site_invitations_on_code_digest; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_site_invitations_on_code_digest ON public.site_invitations USING btree (code_digest);
+
+
+--
+-- Name: index_site_invitations_on_created_by_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_site_invitations_on_created_by_id ON public.site_invitations USING btree (created_by_id);
+
+
+--
+-- Name: index_site_invitations_on_used_by_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_site_invitations_on_used_by_id ON public.site_invitations USING btree (used_by_id);
 
 
 --
@@ -6038,6 +7184,13 @@ CREATE INDEX index_tag_aliases_on_post_count ON public.tag_aliases USING btree (
 
 
 --
+-- Name: index_tag_aliases_on_upstream_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_tag_aliases_on_upstream_id ON public.tag_aliases USING btree (upstream_id);
+
+
+--
 -- Name: index_tag_implications_on_antecedent_name; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6056,6 +7209,13 @@ CREATE INDEX index_tag_implications_on_consequent_name ON public.tag_implication
 --
 
 CREATE INDEX index_tag_implications_on_forum_post_id ON public.tag_implications USING btree (forum_post_id);
+
+
+--
+-- Name: index_tag_implications_on_upstream_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_tag_implications_on_upstream_id ON public.tag_implications USING btree (upstream_id);
 
 
 --
@@ -6119,6 +7279,13 @@ CREATE INDEX index_tags_on_name_prefix ON public.tags USING gin (regexp_replace(
 --
 
 CREATE INDEX index_tags_on_name_trgm ON public.tags USING gin (name public.gin_trgm_ops);
+
+
+--
+-- Name: index_tags_on_upstream_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_tags_on_upstream_id ON public.tags USING btree (upstream_id);
 
 
 --
@@ -6189,6 +7356,174 @@ CREATE INDEX index_uploads_on_uploader_id ON public.uploads USING btree (uploade
 --
 
 CREATE INDEX index_uploads_on_uploader_ip_addr ON public.uploads USING btree (uploader_ip_addr);
+
+
+--
+-- Name: index_upstream_blips_on_parent; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upstream_blips_on_parent ON public.upstream_community_entries USING btree (parent_id, upstream_id) WHERE ((kind)::text = 'blips'::text);
+
+
+--
+-- Name: index_upstream_cached_comments_due; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upstream_cached_comments_due ON public.upstream_mirror_posts USING btree (comments_checked_at NULLS FIRST, id) WHERE (((account_scope)::text = ''::text) AND ((archive_key)::text = ''::text) AND ((upstream_state)::text = 'available'::text) AND (cached_at IS NOT NULL));
+
+
+--
+-- Name: index_upstream_community_entries_on_kind_and_upstream_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_upstream_community_entries_on_kind_and_upstream_id ON public.upstream_community_entries USING btree (kind, upstream_id);
+
+
+--
+-- Name: index_upstream_community_pending; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upstream_community_pending ON public.upstream_community_entries USING btree (kind, upstream_id) WHERE (NOT projected);
+
+
+--
+-- Name: index_upstream_community_versions_on_updater; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upstream_community_versions_on_updater ON public.upstream_community_entries USING btree (kind, ((payload ->> 'updater_id'::text)), upstream_id DESC) WHERE (((payload ->> 'updater_id'::text) IS NOT NULL) AND ((payload ->> 'is_hidden'::text) IS DISTINCT FROM 'true'::text));
+
+
+--
+-- Name: index_upstream_mirror_posts_on_account_scope_and_checked_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upstream_mirror_posts_on_account_scope_and_checked_at ON public.upstream_mirror_posts USING btree (account_scope, checked_at) WHERE (cached_at IS NOT NULL);
+
+
+--
+-- Name: index_upstream_mirror_posts_on_native_post_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_upstream_mirror_posts_on_native_post_id ON public.upstream_mirror_posts USING btree (native_post_id);
+
+
+--
+-- Name: index_upstream_mirror_posts_on_public_identity; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_upstream_mirror_posts_on_public_identity ON public.upstream_mirror_posts USING btree (account_scope, upstream_id, archive_key);
+
+
+--
+-- Name: index_upstream_mirror_posts_on_refresh; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upstream_mirror_posts_on_refresh ON public.upstream_mirror_posts USING btree (account_scope, checked_at);
+
+
+--
+-- Name: index_upstream_mirror_posts_on_tag_names; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upstream_mirror_posts_on_tag_names ON public.upstream_mirror_posts USING gin (tag_names);
+
+
+--
+-- Name: index_upstream_mirror_posts_pending; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upstream_mirror_posts_pending ON public.upstream_mirror_posts USING btree (account_scope, upstream_id) WHERE (((upstream_state)::text = ('available'::character varying)::text) AND (cached_at IS NULL));
+
+
+--
+-- Name: index_upstream_mirror_tags_on_name_and_category; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upstream_mirror_tags_on_name_and_category ON public.upstream_mirror_tags USING btree (name, category);
+
+
+--
+-- Name: index_upstream_notes_on_parent; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upstream_notes_on_parent ON public.upstream_community_entries USING btree (parent_id, upstream_id) WHERE ((kind)::text = 'notes'::text);
+
+
+--
+-- Name: index_upstream_original_retry_catalog; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upstream_original_retry_catalog ON public.upstream_mirror_posts USING btree (media_retry_at) WHERE ((media_retry_at IS NOT NULL) AND ((archive_key)::text = ''::text) AND ((upstream_state)::text = 'available'::text));
+
+
+--
+-- Name: index_upstream_post_community_on_parent; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upstream_post_community_on_parent ON public.upstream_community_entries USING btree (parent_id, kind, upstream_id) WHERE ((kind)::text = ANY ((ARRAY['notes'::character varying, 'comments'::character varying])::text[]));
+
+
+--
+-- Name: index_upstream_post_status_recheck; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upstream_post_status_recheck ON public.upstream_mirror_posts USING btree (checked_at NULLS FIRST, id) WHERE (((archive_key)::text = ''::text) AND ((upstream_state)::text = ANY ((ARRAY['unavailable'::character varying, 'deleted'::character varying])::text[])) AND ((native_post_id IS NOT NULL) OR (cached_at IS NOT NULL)));
+
+
+--
+-- Name: index_upstream_posts_due_media_retry; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upstream_posts_due_media_retry ON public.upstream_mirror_posts USING btree (media_retry_at) WHERE ((media_retry_at IS NOT NULL) AND (cached_at IS NULL));
+
+
+--
+-- Name: index_upstream_posts_media_scan; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upstream_posts_media_scan ON public.upstream_mirror_posts USING btree (media_check_at, id) WHERE (((archive_key)::text = ''::text) AND ((upstream_state)::text = 'available'::text) AND (md5 IS NOT NULL));
+
+
+--
+-- Name: index_upstream_posts_missing_creation_time; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upstream_posts_missing_creation_time ON public.upstream_mirror_posts USING btree (id) WHERE (((account_scope)::text = ''::text) AND ((archive_key)::text = ''::text) AND ((upstream_state)::text = 'available'::text) AND ((upstream_data ->> 'created_at'::text) IS NULL));
+
+
+--
+-- Name: index_upstream_posts_pending_native; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upstream_posts_pending_native ON public.upstream_mirror_posts USING btree (id) WHERE (((account_scope)::text = ''::text) AND (NOT native_projected));
+
+
+--
+-- Name: index_upstream_posts_pending_tag_counts; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upstream_posts_pending_tag_counts ON public.upstream_mirror_posts USING btree (id) WHERE ((native_post_id IS NOT NULL) AND (native_counted_tags IS NULL));
+
+
+--
+-- Name: index_upstream_posts_preview_retry; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upstream_posts_preview_retry ON public.upstream_mirror_posts USING btree (preview_retry_at) WHERE (preview_retry_at IS NOT NULL);
+
+
+--
+-- Name: index_upstream_removal_review_candidates; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upstream_removal_review_candidates ON public.upstream_mirror_posts USING btree (((cached_at IS NOT NULL)) DESC, upstream_id DESC) WHERE (((account_scope)::text = ''::text) AND ((archive_key)::text = ''::text) AND ((upstream_state)::text = 'deleted'::text) AND (md5 IS NOT NULL) AND ((native_post_id IS NOT NULL) OR (cached_at IS NOT NULL)));
+
+
+--
+-- Name: index_upstream_tags_pending_native; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_upstream_tags_pending_native ON public.upstream_mirror_tags USING btree (id) WHERE (NOT native_projected);
 
 
 --
@@ -6388,6 +7723,13 @@ CREATE UNIQUE INDEX index_users_on_name ON public.users USING btree (lower((name
 
 
 --
+-- Name: index_users_on_signup_ip_addr; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_users_on_signup_ip_addr ON public.users USING btree (signup_ip_addr) WHERE (signup_ip_addr IS NOT NULL);
+
+
+--
 -- Name: index_users_on_to_tsvector_english_profile_about; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6399,6 +7741,20 @@ CREATE INDEX index_users_on_to_tsvector_english_profile_about ON public.users US
 --
 
 CREATE INDEX index_users_on_to_tsvector_english_profile_artinfo ON public.users USING gin (to_tsvector('english'::regconfig, profile_artinfo));
+
+
+--
+-- Name: index_users_on_upstream_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_users_on_upstream_id ON public.users USING btree (upstream_id);
+
+
+--
+-- Name: index_users_on_upstream_name; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_users_on_upstream_name ON public.users USING btree (upstream_name);
 
 
 --
@@ -6472,6 +7828,13 @@ CREATE INDEX index_wiki_pages_on_updated_at ON public.wiki_pages USING btree (up
 
 
 --
+-- Name: index_wiki_pages_on_upstream_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_wiki_pages_on_upstream_id ON public.wiki_pages USING btree (upstream_id);
+
+
+--
 -- Name: posts posts_update_change_seq; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -6503,6 +7866,22 @@ ALTER TABLE ONLY public.appeals
 
 
 --
+-- Name: novel_reviews fk_rails_0ed9a96131; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_reviews
+    ADD CONSTRAINT fk_rails_0ed9a96131 FOREIGN KEY (novel_id) REFERENCES public.novels(id);
+
+
+--
+-- Name: novel_comments fk_rails_10958259f1; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_comments
+    ADD CONSTRAINT fk_rails_10958259f1 FOREIGN KEY (novel_id) REFERENCES public.novels(id) ON DELETE CASCADE;
+
+
+--
 -- Name: avoid_posting_versions fk_rails_1d1f54e17a; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6516,6 +7895,22 @@ ALTER TABLE ONLY public.avoid_posting_versions
 
 ALTER TABLE ONLY public.blips
     ADD CONSTRAINT fk_rails_23e7479aac FOREIGN KEY (updater_id) REFERENCES public.users(id);
+
+
+--
+-- Name: novels fk_rails_23ffa6abaf; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novels
+    ADD CONSTRAINT fk_rails_23ffa6abaf FOREIGN KEY (author_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: upstream_mirror_posts fk_rails_2aa9638837; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.upstream_mirror_posts
+    ADD CONSTRAINT fk_rails_2aa9638837 FOREIGN KEY (native_post_id) REFERENCES public.posts(id) ON DELETE SET NULL;
 
 
 --
@@ -6543,6 +7938,14 @@ ALTER TABLE ONLY public.oauth_access_grants
 
 
 --
+-- Name: novel_taggings fk_rails_3468f35ba4; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_taggings
+    ADD CONSTRAINT fk_rails_3468f35ba4 FOREIGN KEY (novel_id) REFERENCES public.novels(id) ON DELETE CASCADE;
+
+
+--
 -- Name: upload_url_rules fk_rails_38414fb2f2; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6551,11 +7954,43 @@ ALTER TABLE ONLY public.upload_url_rules
 
 
 --
+-- Name: recommendation_searches fk_rails_3b59e180b7; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.recommendation_searches
+    ADD CONSTRAINT fk_rails_3b59e180b7 FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: appeals fk_rails_3f7cd477a6; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.appeals
     ADD CONSTRAINT fk_rails_3f7cd477a6 FOREIGN KEY (claimant_id) REFERENCES public.users(id);
+
+
+--
+-- Name: recommendation_visits fk_rails_41162a4cfd; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.recommendation_visits
+    ADD CONSTRAINT fk_rails_41162a4cfd FOREIGN KEY (post_id) REFERENCES public.posts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_recommendation_impressions fk_rails_447bdb0c1b; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_recommendation_impressions
+    ADD CONSTRAINT fk_rails_447bdb0c1b FOREIGN KEY (novel_id) REFERENCES public.novels(id) ON DELETE CASCADE;
+
+
+--
+-- Name: site_invitations fk_rails_454d31c2cc; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.site_invitations
+    ADD CONSTRAINT fk_rails_454d31c2cc FOREIGN KEY (used_by_id) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -6607,6 +8042,14 @@ ALTER TABLE ONLY public.appeals
 
 
 --
+-- Name: novel_comments fk_rails_5d74cb2353; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_comments
+    ADD CONSTRAINT fk_rails_5d74cb2353 FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: user_ip_addresses fk_rails_5ea8388355; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6628,6 +8071,14 @@ ALTER TABLE ONLY public.saved_searches
 
 ALTER TABLE ONLY public.oauth_access_tokens
     ADD CONSTRAINT fk_rails_732cb83ab7 FOREIGN KEY (application_id) REFERENCES public.oauth_applications(id);
+
+
+--
+-- Name: novel_taggings fk_rails_73f132942e; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_taggings
+    ADD CONSTRAINT fk_rails_73f132942e FOREIGN KEY (novel_tag_id) REFERENCES public.novel_tags(id) ON DELETE CASCADE;
 
 
 --
@@ -6663,11 +8114,35 @@ ALTER TABLE ONLY public.upload_url_rules
 
 
 --
+-- Name: novel_engagements fk_rails_84a241d6a8; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_engagements
+    ADD CONSTRAINT fk_rails_84a241d6a8 FOREIGN KEY (novel_id) REFERENCES public.novels(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_covers fk_rails_89d4210753; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_covers
+    ADD CONSTRAINT fk_rails_89d4210753 FOREIGN KEY (novel_id) REFERENCES public.novels(id) ON DELETE CASCADE;
+
+
+--
 -- Name: tag_subscriptions fk_rails_8ba8be4046; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.tag_subscriptions
     ADD CONSTRAINT fk_rails_8ba8be4046 FOREIGN KEY (tag_id) REFERENCES public.tags(id);
+
+
+--
+-- Name: novels fk_rails_92a8917e69; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novels
+    ADD CONSTRAINT fk_rails_92a8917e69 FOREIGN KEY (reviewer_id) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -6708,6 +8183,14 @@ ALTER TABLE ONLY public.mascots
 
 ALTER TABLE ONLY public.user_sessions
     ADD CONSTRAINT fk_rails_9fa262d742 FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_recommendation_impressions fk_rails_a63e09db07; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_recommendation_impressions
+    ADD CONSTRAINT fk_rails_a63e09db07 FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 
 --
@@ -6807,11 +8290,27 @@ ALTER TABLE ONLY public.avoid_postings
 
 
 --
+-- Name: recommendation_visits fk_rails_e58d8d00ed; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.recommendation_visits
+    ADD CONSTRAINT fk_rails_e58d8d00ed FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: staff_notes fk_rails_eaa7223eea; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.staff_notes
     ADD CONSTRAINT fk_rails_eaa7223eea FOREIGN KEY (updater_id) REFERENCES public.users(id);
+
+
+--
+-- Name: site_invitations fk_rails_ecec7147e4; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.site_invitations
+    ADD CONSTRAINT fk_rails_ecec7147e4 FOREIGN KEY (created_by_id) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -6823,12 +8322,59 @@ ALTER TABLE ONLY public.oauth_access_tokens
 
 
 --
+-- Name: novel_engagements fk_rails_f583969bc7; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_engagements
+    ADD CONSTRAINT fk_rails_f583969bc7 FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: novel_reviews fk_rails_fdfc601549; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.novel_reviews
+    ADD CONSTRAINT fk_rails_fdfc601549 FOREIGN KEY (reviewer_id) REFERENCES public.users(id);
+
+
+--
 -- PostgreSQL database dump complete
 --
 
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261212060000'),
+('20261212050000'),
+('20261212040000'),
+('20261212030000'),
+('20261212020000'),
+('20261212010000'),
+('20261209030000'),
+('20261206020000'),
+('20261206010000'),
+('20261205030000'),
+('20261205020000'),
+('20261205010000'),
+('20261204010000'),
+('20261204000000'),
+('20261129040500'),
+('20261129040400'),
+('20261129040300'),
+('20261129040200'),
+('20261129040100'),
+('20261129040000'),
+('20261129030000'),
+('20261129020000'),
+('20261129010000'),
+('20261128140000'),
+('20261127191500'),
+('20261126183003'),
+('20261126183002'),
+('20261126183001'),
+('20261126183000'),
+('20261125193000'),
+('20261125175000'),
 ('20261120180646'),
 ('20261120180642'),
 ('20261117142430'),

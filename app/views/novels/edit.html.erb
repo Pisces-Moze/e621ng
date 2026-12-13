@@ -1,0 +1,163 @@
+<% content_for(:page_title) { "写作" } %>
+<div class="nv-shell">
+  <%= render "navigation" %>
+
+  <header class="nv-writer-head">
+    <div>
+      <h1><%= @novel.draft["title"].presence || "新作品" %></h1>
+      <p class="nv-meta"><span class="nv-status nv-status--<%= @novel.review_status %>"><%= Novel::STATUS.fetch(@novel.review_status) %></span></p>
+    </div>
+    <div class="nv-toolbar">
+      <%= link_to "作品管理", mine_novels_path(tab: "works"), class: "nv-btn nv-btn--ghost" %>
+      <%= link_to "查看作品", novel_path(@novel), class: "nv-btn nv-btn--ghost" if @novel.published_at? %>
+    </div>
+  </header>
+
+  <% if @novel.draft_revision? %>
+    <p class="nv-alert" role="status">线上仍是已发布版本，本次是待送审修订；读者看到的仍是旧版，送审并审核通过后才会替换线上版本。</p>
+  <% end %>
+
+  <% if @edit_error.present? %><p class="nv-alert" role="alert"><%= @edit_error %></p><% end %>
+  <% if @novel.review_note.present? %><p class="nv-alert"><%= @novel.review_note %></p><% end %>
+  <p id="novel-form-error" class="nv-alert" role="alert" hidden></p>
+  <div id="novel-conflict" class="nv-alert" role="alert" hidden>
+    <p id="novel-conflict-message">另一处已保存更新。请选择处理方式。</p>
+    <div class="nv-toolbar">
+      <button type="button" class="nv-btn" data-conflict-overwrite>用我的版本覆盖</button>
+      <button type="button" class="nv-btn nv-btn--ghost" data-conflict-reload>重新加载服务端版本</button>
+    </div>
+  </div>
+
+  <% if @novel.review_status == "pending" %>
+    <p id="novel-writing" class="nv-empty">稿件正在审核，审核结束后可继续修改。</p>
+    <% if CurrentUser.is_admin? %>
+      <div class="nv-self-review">
+        <%= button_to "审核通过", approve_novel_path(@novel), method: :post, params: { lock_version: @novel.lock_version }, class: "nv-btn nv-btn--primary" %>
+        <p class="nv-meta">通过后立即发布，审核人记为你本人。</p>
+      </div>
+    <% end %>
+    <h2><%= @novel.draft["title"] %></h2>
+    <p>内容分级 <%= Novel::CONTENT_RATINGS.fetch(@novel.draft_rating, "待确定") %></p>
+    <%= render "manuscript", chapters: NovelManuscript.from(@novel.draft) %>
+  <% else %>
+    <% chapters = NovelManuscript.from(@novel.draft) %>
+    <%= form_with model: @novel, multipart: true, class: "novel-editor novel-studio", id: "novel-editor",
+                  data: { novel_id: @novel.id, user_id: CurrentUser.id } do |form| %>
+      <%= form.hidden_field :lock_version %>
+      <%= form.hidden_field :chapters_json, value: @submitted_chapters || chapters.to_json, data: { autosave: true } %>
+      <details class="writer-book-settings"<%= " open" if @novel.draft_rating.blank? || @novel.draft["title"].blank? || @edit_error.present? %>>
+        <summary>作品设置</summary>
+      <div><%= form.label :title, "书名" %><%= form.text_field :title, value: @novel.draft["title"], maxlength: 100, data: { autosave: true } %></div>
+      <div><%= form.label :synopsis, "简介" %><%= form.text_area :synopsis, value: @novel.draft["synopsis"], rows: 3, maxlength: 2000, data: { autosave: true } %></div>
+      <div class="nv-author-url-field">
+        <%= form.label :author_url, "作者链接（可选）" %>
+        <%= form.url_field :author_url, value: @novel.draft["author_url"].to_s, maxlength: 500,
+                           placeholder: "https://…", autocomplete: "url", inputmode: "url",
+                           data: { autosave: true, author_url: true } %>
+        <small>只支持 http/https；可留空。</small>
+        <p class="nv-author-url-error" data-author-url-error hidden>请输入 http/https 链接。</p>
+      </div>
+      <div><%= form.label :content_rating, "内容分级" %>
+        <%= form.select :content_rating, Novel::CONTENT_RATINGS.invert, { include_blank: "请选择", selected: @novel.draft_rating }, data: { autosave: true } %>
+      </div>
+      <div>
+        <%= form.check_box :guest_readable, role: "switch", aria: { describedby: "novel-guest-readable-hint" },
+                           data: { autosave: true } %>
+        <%= form.label :guest_readable, "允许访客浏览" %>
+        <small id="novel-guest-readable-hint">关闭后，只有登录用户能阅读。保存即生效，仍受安全模式限制。</small>
+      </div>
+      <fieldset class="novel-tag-editor">
+        <legend>标签</legend>
+        <small>输入一个词条后按回车添加；点击词条上的 × 删除；每组最多 <%= Novel::MAX_TAGS_PER_CATEGORY %> 个。</small>
+        <div class="nv-tag-fields">
+          <% Novel::TAG_FIELDS.each do |category, field| %>
+            <div class="nv-tag-field" data-tag-field data-category="<%= category %>" data-max="<%= Novel::MAX_TAGS_PER_CATEGORY %>">
+              <%= form.label field, Novel::TAG_CATEGORIES.fetch(category) %>
+              <%= form.hidden_field field, value: @novel.draft[field].to_s, data: { autosave: true, tag_value: true } %>
+              <div class="nv-tag-chips" data-tag-chips></div>
+              <div class="nv-tag-input-wrap">
+                <input type="text" class="nv-tag-input" data-tag-input autocomplete="off"
+                       placeholder="输入词条后按回车" aria-label="<%= Novel::TAG_CATEGORIES.fetch(category) %>标签输入">
+                <div class="nv-tag-suggest" data-tag-suggest hidden></div>
+              </div>
+            </div>
+          <% end %>
+        </div>
+      </fieldset>
+      <div class="nv-cover-field" data-cover-uploader>
+        <%= form.label :cover, "封面" %>
+        <%= form.hidden_field :remove_cover, value: "0", data: { cover_remove: true } %>
+        <div class="nv-cover-preview" data-cover-preview>
+          <% if @novel.draft_cover_id %>
+            <%= image_tag draft_cover_novel_path(@novel), alt: "当前封面" %>
+          <% else %>
+            <span class="nv-cover-empty">3 : 4</span>
+          <% end %>
+        </div>
+        <div class="nv-cover-controls">
+          <%= form.file_field :cover, accept: "image/jpeg,image/png,image/webp",
+                              class: "nv-cover-input", data: { cover_input: true } %>
+          <button type="button" class="nv-btn" data-cover-pick>选择图片</button>
+          <button type="button" class="nv-btn nv-btn--ghost" data-cover-clear>移除封面</button>
+        </div>
+        <p class="nv-cover-hint" data-cover-hint>
+          3:4 竖图，建议 900×1200，至少 600×800，最大 3000×4000；JPG / PNG / WebP，≤ 3 MB。
+          比例不符时会自动弹出裁切窗口。
+        </p>
+        <p class="nv-alert nv-cover-error" data-cover-error hidden>请重新选择封面</p>
+      </div>
+      </details>
+      <section id="novel-writing" class="novel-studio-workspace" data-novel-studio data-tag-url="<%= novel_tags_path(format: :json) %>" hidden>
+        <aside>
+          <h2>章节</h2>
+          <ol data-chapter-list></ol>
+          <button type="button" class="nv-btn" data-chapter-action="add">新增章节</button>
+        </aside>
+        <div class="novel-studio-document">
+          <div class="novel-modebar">
+            <div class="novel-mode-switch" role="group" aria-label="编辑模式">
+              <button type="button" class="nv-btn" data-editor-mode="visual" aria-pressed="true">可视化</button>
+              <button type="button" class="nv-btn" data-editor-mode="markdown" aria-pressed="false">Markdown</button>
+            </div>
+            <button type="button" class="nv-btn" data-novel-preview>预览</button>
+          </div>
+          <label for="novel-chapter-title">章节标题</label>
+          <input id="novel-chapter-title" type="text" maxlength="100">
+          <div class="novel-studio-actions" role="group" aria-label="管理当前章节">
+            <button type="button" class="nv-btn" data-chapter-action="up">上移</button>
+            <button type="button" class="nv-btn" data-chapter-action="down">下移</button>
+            <button type="button" class="nv-btn nv-btn--danger" data-chapter-action="remove">删除此章</button>
+          </div>
+          <div class="novel-studio-toolbar" role="group" aria-label="正文格式">
+            <% { bold: "粗体", italic: "斜体", underline: "下划线", strike: "删除线", paragraph: "正文",
+                 heading: "小标题", quote: "引用", bullets: "项目列表", ordered: "编号列表",
+                 code: "代码", codeBlock: "代码块", link: "链接", divider: "分隔线",
+                 undo: "撤销", redo: "重做" }.each do |command, label| %>
+              <button type="button" class="nv-btn" data-editor-command="<%= command %>"><%= label %></button>
+            <% end %>
+          </div>
+          <textarea class="novel-markdown-input" data-markdown-editor hidden spellcheck="false" aria-label="Markdown 源码"></textarea>
+          <div class="novel-rich-editor" data-rich-editor></div>
+        </div>
+      </section>
+      <div class="nv-preview-overlay" data-preview-modal hidden>
+        <div class="nv-preview-dialog" role="dialog" aria-modal="true" aria-label="Markdown 预览">
+          <header class="nv-preview-head">
+            <strong>最终预览</strong>
+            <button type="button" class="nv-btn nv-btn--ghost" data-preview-close>关闭</button>
+          </header>
+          <div class="nv-preview-tabs" data-preview-tabs></div>
+          <div class="nv-preview-body nv-prose nvx-prose" data-preview-body></div>
+        </div>
+      </div>
+      <noscript><p>请启用 JavaScript 使用章节编辑器。</p></noscript>
+      <p class="nv-meta">全书 <output id="novel-word-count"><%= NovelManuscript.word_count(chapters) %></output> 字
+        · 本章 <output id="novel-chapter-count">0</output> 字
+        · <span id="novel-save-status" role="status"></span></p>
+      <div class="nv-toolbar">
+        <%= form.button "保存草稿", name: "submit", value: "save", class: "nv-btn" %>
+        <%= form.button "送审", name: "submit", value: "review", class: "nv-btn nv-btn--primary" %>
+      </div>
+    <% end %>
+  <% end %>
+</div>

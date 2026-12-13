@@ -8,7 +8,7 @@
     <div class="post-diff-file-info"><%= replacement.file_ext.upcase %>, <%= number_to_human_size(replacement.file_size) %></div>
     <div class="post-diff-file-info"><%= replacement.image_width %>x<%= replacement.image_height %></div>
   <% else %>
-    <%= link_to "Post ##{post.id}", post_path(post) %>
+    <%= link_to "Post ##{post.id}", catalog_post_path(post) %>
     <div class="post-diff-file-info"><%= post.file_ext.upcase %>, <%= number_to_human_size(post.file_size) %></div>
     <div class="post-diff-file-info"><%= post.image_width %>x<%= post.image_height %></div>
   <% end %>

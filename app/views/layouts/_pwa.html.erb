@@ -1,0 +1,15 @@
+<link rel="manifest" href="/manifest.json">
+<link rel="stylesheet" href="/pwa-install.css?v=1">
+<%= javascript_include_tag "/pwa-register.js?v=2", defer: true, nonce: true %>
+<template id="pwa-install-template">
+  <aside class="pwa-install" aria-label="安装 P621">
+    <div class="pwa-install__text">
+      <strong>安装 P621</strong>
+      <p data-pwa-apple hidden>点 Safari 的「分享」，再选「添加到主屏幕」。</p>
+    </div>
+    <div class="pwa-install__actions">
+      <button type="button" data-pwa-install>安装</button>
+      <button type="button" data-pwa-dismiss>暂不</button>
+    </div>
+  </aside>
+</template>

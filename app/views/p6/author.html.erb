@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title><%= @author.pretty_name %> · p6+</title>
+  <%= csrf_meta_tags %>
+  <%= stylesheet_link_tag "/p6.css" %>
+  <%= javascript_include_tag "/p6-author.js", defer: true %>
+</head>
+<body class="p6 p6-author-page">
+  <header class="p6-profile">
+    <a class="p6-back" href="<%= p6_path %>" aria-label="返回信息流">
+      <img class="p6-back-img" src="/p6/icons/back.png" alt="">
+    </a>
+    <div class="p6-profile-head">
+      <% avatar = UserAvatarUrlCache.get(@author)&.last %>
+      <span class="p6-avatar p6-avatar--lg">
+        <% if avatar %>
+          <%= image_tag avatar, alt: "" %>
+        <% else %>
+          <span class="p6-avatar-fallback"><%= @author.pretty_name.first %></span>
+        <% end %>
+      </span>
+      <div>
+        <h1><%= @author.pretty_name %></h1>
+        <p class="p6-profile-stats">
+          <%= number_with_delimiter(@post_count) %> 作品 · <%= number_with_delimiter(@follower_count) %> 关注者
+          <% if @author.level_string.present? %> · <%= @author.level_string %><% end %>
+        </p>
+      </div>
+      <% if @author.id != CurrentUser.id %>
+        <button type="button" class="p6-follow p6-follow--wide" data-author-follow
+                data-url="<%= p6_author_follow_path(@author.id) %>"
+                aria-pressed="<%= @following %>"><%= @following ? "已关注" : "关注" %></button>
+      <% end %>
+    </div>
+  </header>
+
+  <main class="p6-grid">
+    <% if @posts.empty? %>
+      <p class="p6-empty">该用户还没有作品。</p>
+    <% else %>
+      <% @posts.each do |post| %>
+        <a class="p6-thumb" href="<%= p6_video_path(post.id) %>" aria-label="作品 #<%= post.id %>">
+          <% if post.is_video? %>
+            <%= image_tag post.preview_file_url, loading: "lazy", alt: "" %>
+            <span class="p6-thumb-flag">视频</span>
+          <% else %>
+            <%= image_tag post.preview_file_url, loading: "lazy", alt: "" %>
+          <% end %>
+        </a>
+      <% end %>
+    <% end %>
+  </main>
+
+  <% if @next_page %>
+    <nav class="p6-pager"><%= link_to "下一页", p6_author_path(@author.id, page: @next_page) %></nav>
+  <% end %>
+  <div class="p6-status" role="status"></div>
+</body>
+</html>

@@ -35,12 +35,14 @@ class ApplicationController < ActionController::Base
   before_action :sanitize_params
   before_action :sanitize_cookies
   before_action :set_current_user
+  before_action :require_site_account
   around_action :set_time_zone
   before_action :check_oversized_get_params
   before_action :validate_pagination_param_types
   before_action :normalize_search
   before_action :api_check
   before_action :check_valid_username
+  after_action :protect_site_response
   after_action :reset_current_user
   layout "default"
 
@@ -73,6 +75,22 @@ class ApplicationController < ActionController::Base
   end
 
   protected
+
+  def require_site_account(redirect_browser: true, public_read: false)
+    protect_site_response
+    return if !IpBan.is_banned?(CurrentUser.ip_addr) && (public_read || CurrentUser.user.is_logged_in?)
+
+    if redirect_browser && request.format.html? && (request.get? || request.head?)
+      redirect_to new_session_path(url: request.fullpath)
+    else
+      head :unauthorized
+    end
+  end
+
+  def protect_site_response
+    response.cache_control.replace(no_store: true, private: true)
+    response.headers["Cache-Control"] = "private, no-store"
+  end
 
   def sanitize_params
     sanitize_hash = ->(hash) do

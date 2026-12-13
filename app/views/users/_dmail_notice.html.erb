@@ -3,9 +3,9 @@
     <%= svg_icon(:mail, class: "dmail-notice-icon dmail-notice-highlight") %>
     <span class="dmail-notice-text">
       <% if CurrentUser.user.unread_dmail_count > 1 %>
-        You have <span class="dmail-notice-highlight"><%= CurrentUser.user.unread_dmail_count %></span> unread messages.
+        你有 <span class="dmail-notice-highlight"><%= CurrentUser.user.unread_dmail_count %></span> 条未读私信。
       <% else %>
-        You have <span class="dmail-notice-highlight">unread mail</span>.
+        你有<span class="dmail-notice-highlight">未读私信</span>。
       <% end %>
     </span>
   </a>
