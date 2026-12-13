@@ -171,7 +171,7 @@ class PostPresenter < Presenter
 
   def default_image_size(user)
     return "original" if @post.force_original_size?
-    return "fit" if user.default_image_size == "large" && (@post.upstream_mirror_post || !@post.allow_sample_resize?)
+    return "fit" if user.default_image_size == "large" && !@post.allow_sample_resize?
     user.default_image_size
   end
 

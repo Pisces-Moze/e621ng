@@ -73,9 +73,17 @@ RSpec.describe "Upstream catalog identity" do
     get post_path(mirror.upstream_id)
     expect(response).to have_http_status(:ok)
     page = Nokogiri::HTML(response.body)
+    sample_path = upstream_mirror_media_path(image.id, "sample")
+    expect(page.at_css("img#image")["src"]).to eq(sample_path)
+    expect(page.at_css('#image-resize-selector option[value="large"][selected]')).to be_present
+    expect(image.reload.sample_url).to eq(sample_path)
+
+    member.update!(default_image_size: "original")
+    get post_path(mirror.upstream_id)
+    expect(response).to have_http_status(:ok)
+    page = Nokogiri::HTML(response.body)
     expect(page.at_css("img#image")["src"]).to eq(original)
-    expect(page.at_css('#image-resize-selector option[value="large"]')).to be_present
-    expect(image.reload.sample_url).to eq(upstream_mirror_media_path(image.id, "sample"))
+    expect(page.at_css('#image-resize-selector option[value="original"][selected]')).to be_present
 
     get original
     expect(response).to have_http_status(:not_found)
