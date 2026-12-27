@@ -65,7 +65,9 @@ class UpstreamMirrorMaintenanceJob
     raise ArgumentError unless TABLES.include?(table)
     # VACUUM cannot be wrapped in a transaction. Restore session settings before
     # returning this connection to the application pool.
-    limits = { "lock_timeout" => "500ms", "statement_timeout" => "120s", "vacuum_cost_delay" => "5ms",
+    table_bytes = rows.find { |row| row["relname"] == table }.fetch("bytes", 0)
+    timeout = vacuum ? (120 + 90 * table_bytes.fdiv(1.gigabyte).ceil).clamp(120, 720) : 120
+    limits = { "lock_timeout" => "500ms", "statement_timeout" => "#{timeout}s", "vacuum_cost_delay" => "5ms",
                "vacuum_cost_limit" => "200" }
     previous = limits.keys.index_with { |key| db.select_value("SHOW #{key}") }
     begin
