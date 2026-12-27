@@ -7,6 +7,7 @@ module UpstreamMirror
   class ObjectStore
     PREFIX = "e621-mirror/v1/"
     FAILURE_KEY = "mirror-s3-write-failure-v1"
+    COS_HOST = /\A(?:(?<bucket>[a-z0-9-]+)\.)?cos\.(?<region>[a-z0-9-]+)\.myqcloud\.com\z/
     Asset = Data.define(:store, :key, :bytes, :etag)
     ERRORS = [Aws::Errors::ServiceError, Seahorse::Client::NetworkingError, Aws::Errors::MissingCredentialsError,
               ActiveSupport::MessageEncryptor::InvalidMessage, IOError, SystemCallError, Timeout::Error].freeze
@@ -19,13 +20,27 @@ module UpstreamMirror
       config = options.slice("endpoint", "region", "bucket").transform_values { |s| s.to_s.strip }
       uri = URI.parse(config["endpoint"].to_s)
       allowed = ENV.fetch("MIRROR_S3_HOSTS", "").split(",").map(&:strip)
-      host = uri.hostname.to_s
+      host = uri.hostname.to_s.downcase
       trusted = host.match?(/\A[a-z0-9.-]+\.(amazonaws\.com(?:\.cn)?|r2\.cloudflarestorage\.com|aliyuncs\.com|myqcloud\.com|backblazeb2\.com|digitaloceanspaces\.com|wasabisys\.com)\z/)
       unless uri.is_a?(URI::HTTPS) && !uri.userinfo && !uri.query && !uri.fragment && ["", "/"].include?(uri.path) &&
              ((trusted && uri.port == 443) || allowed.include?("#{host}:#{uri.port}"))
         raise ArgumentError, "请使用受信任的 HTTPS 端点，自建服务需在 MIRROR_S3_HOSTS 中允许 主机:端口。"
       end
       config["endpoint"] = uri.to_s.delete_suffix("/")
+      if (cos = COS_HOST.match(host)) && uri.port == 443
+        unless config["bucket"].to_s.match?(/\A[a-z0-9][a-z0-9-]*-\d+\z/)
+          raise ArgumentError, "请填写含 APPID 的 COS 完整桶名，例如 p621-1251234567。"
+        end
+        if cos[:bucket] && cos[:bucket] != config["bucket"]
+          raise ArgumentError, "COS 端点中的桶名与填写的存储桶不一致。"
+        end
+        unless ["auto", cos[:region]].include?(config["region"].to_s.downcase)
+          raise ArgumentError, "COS 端点对应的区域为 #{cos[:region]}，请核对存储桶所在区域。"
+        end
+        # The SDK adds the bucket to the host before signing. Never add it twice.
+        config["endpoint"] = "https://cos.#{cos[:region]}.myqcloud.com"
+        config["region"] = cos[:region]
+      end
       unless config["region"].to_s.match?(/\A[a-z0-9-]{1,64}\z/) && config["bucket"].to_s.match?(/\A[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]\z/)
         raise ArgumentError, "请检查区域和桶名称。"
       end
@@ -62,13 +77,16 @@ module UpstreamMirror
       key = "#{PREFIX}connection-check"
       token = SecureRandom.hex(16)
       if @config["enabled"]
-        client.put_object(bucket: bucket, key: key, body: token)
-        response = client.get_object(bucket: bucket, key: key, range: "bytes=0-7")
+        etag = put_verified!(key, token, token.bytesize, Digest::MD5.base64digest(token))
+        response = client.get_object(bucket: bucket, key: key, if_match: etag, range: "bytes=0-7")
         raise Client::Unavailable, "对象存储未能通过分段读写验证。" unless response.body.read == token.first(8)
       else
         client.head_object(bucket: bucket, key: key)
       end
       Rails.cache.delete(FAILURE_KEY)
+    rescue Aws::S3::Errors::SignatureDoesNotMatch => e
+      stage = { put_object: "写入", head_object: "校验", get_object: "分段读取" }.fetch(e.context.operation_name, "连接")
+      raise Client::Unavailable, "对象存储#{stage}签名不匹配（SignatureDoesNotMatch）。请核对区域 #{@config['region']} 及密钥 ID 和私密密钥是否配对，原配置未变。"
     rescue *ERRORS, ArgumentError => e
       raise Client::Unavailable, "对象存储连接验证失败（#{e.class.name.demodulize}），原配置未变。"
     end
@@ -86,22 +104,17 @@ module UpstreamMirror
       size = file.size
       checksum = Digest::MD5.file(file.path).base64digest
       file.rewind
-      key = PREFIX + relative
-      result = client.put_object(bucket: bucket, key: key, body: file, content_md5: checksum)
-      head = client.head_object(bucket: bucket, key: key, if_match: result.etag)
-      unless head.content_length == size && result.etag.present? && head.etag == result.etag
-        raise Client::Unavailable, "对象存储写入校验失败。"
-      end
+      etag = put_verified!(PREFIX + relative, file, size, checksum)
 
       # Lock only for bookkeeping. No network requests inside the transaction.
       @settings.with_lock do
         previous = UpstreamMirrorObject.find_by(object_key: relative)
         usage = @settings.object_usage.dup
         usage[kind] = usage.fetch(kind, 0) + size - previous&.bytes.to_i
-        UpstreamMirrorObject.upsert({ object_key: relative, bytes: size, etag: head.etag }, unique_by: :object_key)
+        UpstreamMirrorObject.upsert({ object_key: relative, bytes: size, etag: etag }, unique_by: :object_key)
         @settings.update_columns(object_usage: usage)
       end
-      Asset.new(self, relative, size, head.etag)
+      Asset.new(self, relative, size, etag)
     rescue *ERRORS, Client::Unavailable, ArgumentError => e
       Rails.cache.write(FAILURE_KEY, e.class.name.demodulize, expires_in: 2.minutes)
       raise Client::Unavailable, "对象存储暂不可写（#{e.class.name.demodulize}）。"
@@ -123,6 +136,16 @@ module UpstreamMirror
 
     private
 
+    def put_verified!(key, body, size, checksum)
+      result = client.put_object(bucket: bucket, key: key, body: body, content_md5: checksum)
+      head = client.head_object(bucket: bucket, key: key, if_match: result.etag)
+      unless head.content_length == size && result.etag.present? && head.etag == result.etag
+        raise Client::Unavailable, "对象存储写入校验失败。"
+      end
+
+      head.etag
+    end
+
     def bucket
       @config.fetch("bucket")
     end
@@ -130,7 +153,8 @@ module UpstreamMirror
     def client
       @client ||= Aws::S3::Client.new(
         endpoint: @config.fetch("endpoint"), region: @config.fetch("region"),
-        credentials: Aws::Credentials.new(*@settings.object_credentials), force_path_style: true,
+        credentials: Aws::Credentials.new(*@settings.object_credentials),
+        force_path_style: !COS_HOST.match?(URI.parse(@config.fetch("endpoint")).hostname),
         retry_limit: 1, http_open_timeout: 3, http_read_timeout: 15,
         request_checksum_calculation: "when_required", response_checksum_validation: "when_required"
       )

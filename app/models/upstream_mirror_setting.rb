@@ -45,7 +45,7 @@ class UpstreamMirrorSetting < ApplicationRecord
 
   def configure_objects!(options)
     config = UpstreamMirror::ObjectStore.configuration(options, object_store)
-    keys = options.values_at("access_key", "secret_key")
+    keys = options.values_at("access_key", "secret_key").map { |value| value.to_s.strip }
     if keys.all?(&:present?)
       config["credentials"] = encryptor.encrypt_and_sign(keys, purpose: "mirror_s3")
     elsif keys.any?(&:present?) || config["endpoint"] != object_store["endpoint"] || object_store.empty?

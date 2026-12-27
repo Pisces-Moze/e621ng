@@ -10,6 +10,9 @@ RSpec.describe UpstreamMirror::ObjectStore do
   end
   let(:key) { "public/aa/#{"a" * 32}-original.png" }
   let(:s3) { Aws::S3::Client.new(stub_responses: true) }
+  let(:cos) do
+    options.merge("endpoint" => "https://cos.ap-guangzhou.myqcloud.com", "bucket" => "p621-1251234567", "region" => "auto")
+  end
 
   before do
     Rails.cache.delete(described_class::FAILURE_KEY)
@@ -25,12 +28,55 @@ RSpec.describe UpstreamMirror::ObjectStore do
   it "protects the credentials and validates the SDK client options" do
     allow(SecureRandom).to receive(:hex).and_call_original
     allow(SecureRandom).to receive(:hex).with(16).and_return("abcdef0123456789")
+    s3.stub_responses(:put_object, etag: "revision")
+    s3.stub_responses(:head_object, content_length: 16, etag: "revision")
     s3.stub_responses(:get_object, body: "abcdef01")
-    settings.configure_objects!(options)
+    settings.configure_objects!(options.merge("access_key" => " example ", "secret_key" => " private-example "))
+    expect(s3.api_requests.map { |r| r[:operation_name] }).to eq(%i[put_object head_object get_object])
+    expect(s3.api_requests.last[:params]).to include(if_match: "revision", range: "bytes=0-7")
     expect(settings.reload.object_store.to_s).not_to include("private-example")
     expect(settings.object_credentials).to eq(%w[example private-example])
     allow(Aws::S3::Client).to receive(:new).and_call_original
-    expect(described_class.new(settings).send(:client).config.endpoint.host).to eq("s3.us-east-1.amazonaws.com")
+    config = described_class.new(settings).send(:client).config
+    expect(config.endpoint.host).to eq("s3.us-east-1.amazonaws.com")
+    expect(config.force_path_style).to be(true)
+  end
+
+  it "signs Tencent COS requests with exactly one bucket prefix and the endpoint region" do
+    allow(Aws::S3::Client).to receive(:new).and_call_original
+    allow(settings).to receive(:object_credentials).and_return(%w[example private-example])
+    host = "p621-1251234567.cos.ap-guangzhou.myqcloud.com"
+    [cos["endpoint"], "https://#{host}/"].each do |endpoint|
+      settings.object_store = described_class.configuration(cos.merge("endpoint" => endpoint), {})
+      client = described_class.new(settings).send(:client)
+      capture = Class.new(Seahorse::Client::Handler) do
+        def call(context)
+          throw :signed_request, context.http_request
+        end
+      end
+      client.handlers.add(capture, step: :send)
+      params = { bucket: cos["bucket"], key: "e621-mirror/v1/connection-check" }
+      [[:put_object, { body: "check" }], [:head_object, {}], [:get_object, { range: "bytes=0-7" }]].each do |operation, extra|
+        request = catch(:signed_request) { client.public_send(operation, **params, **extra) }
+        expect(request.endpoint.to_s).to eq("https://#{host}/e621-mirror/v1/connection-check")
+        expect(request.headers["authorization"]).to include("/ap-guangzhou/s3/aws4_request")
+      end
+    end
+  end
+
+  it "rejects an incomplete bucket, conflicting host or wrong region before making a request" do
+    [{ "bucket" => "p621" }, { "endpoint" => "https://other-123.cos.ap-guangzhou.myqcloud.com" },
+     { "region" => "ap-shanghai" }].each do |invalid|
+      expect { settings.configure_objects!(cos.merge(invalid)) }.to raise_error(ArgumentError, /COS/)
+    end
+    expect(s3.api_requests).to be_empty
+  end
+
+  it "reports the failing signature stage without saving the candidate" do
+    s3.stub_responses(:put_object, etag: "revision")
+    s3.stub_responses(:head_object, "SignatureDoesNotMatch")
+    expect { settings.configure_objects!(cos) }.to raise_error(UpstreamMirror::Client::Unavailable, /校验签名不匹配.*ap-guangzhou/)
+    expect(settings.reload.object_store).to be_empty
   end
 
   it "writes under disk pressure, verifies ETag and size, and preserves remote reads after pausing writes" do

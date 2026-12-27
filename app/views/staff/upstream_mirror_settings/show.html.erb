@@ -267,7 +267,8 @@
             <%= f.password_field key, autocomplete: "new-password", required: config.empty?, placeholder: config.empty? ? "" : "留空沿用" %></div>
         <% end %>
       </div>
-      <p class="adm-hint">请使用专用私有桶。保存时会写入并读回一个小型校验对象。首次绑定后锁定桶和端点。新增缓存自动分配，原有文件留在原处。</p>
+      <p class="adm-hint">腾讯云 COS 示例 · 端点 https://cos.ap-guangzhou.myqcloud.com · 存储桶 p621-1251234567（含 APPID）· 区域 auto。密钥两栏分别填写配对的 SecretId 和 SecretKey。</p>
+      <p class="adm-hint">请使用专用私有桶。保存时会写入、校验并分段读回一个小型测试对象。首次绑定后锁定桶和端点。新增缓存自动分配，原有文件留在原处。</p>
       <p><%= f.check_box :rebalance, checked: config["rebalance"] == true %> <%= f.label :rebalance, "低空间时自动转存旧原件（完整读回验证后删除本地副本）" %></p>
       <p class="adm-hint">仅处理可写盘上已缓存超过 7 天、上游仍可用的公开目录原件。每 5 分钟最多 4 件，可能产生存储和流量费用。暂停对象写入也会暂停转存。</p>
       <% if config["rebalance"] && (report = Rails.cache.read(UpstreamMirrorRebalanceJob::CACHE_KEY)) %>
