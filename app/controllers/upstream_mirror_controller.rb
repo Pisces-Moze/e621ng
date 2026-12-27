@@ -89,14 +89,17 @@ class UpstreamMirrorController < ApplicationController
       return head :not_found unless path
 
       @revalidate_derivative = true
-      return serve_file(path, cache.type(kind), false)
+      if path.is_a?(UpstreamMirror::MediaCache::Generated)
+        return send_data(path.data, type: path.mime, disposition: "inline")
+      end
+      return serve_file(path, cache.type(kind, path), false)
     end
 
     path = cache.cached_asset(kind)
     path ||= cache.fetch_preview! if kind == :preview
     if path
       @revalidate_derivative = kind == :preview && !@restricted && params[:download] != "1"
-      return serve_file(path, cache.type(kind), params[:download] == "1")
+      return serve_file(path, cache.type(kind, path), params[:download] == "1")
     end
     if kind == :original && post.cached_at && post.upstream_state == "available" && cache.source(kind)
       UpstreamMirrorCacheJob.enqueue(post, "original")

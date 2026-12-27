@@ -207,7 +207,7 @@ module UpstreamMirror
           asset = object_store.upload!(relative, file)
         end
         digest = Digest::SHA256.new
-        object_store.read(asset) { |chunk| digest.update(chunk) }
+        object_store.read(asset, fresh: true) { |chunk| digest.update(chunk) }
         return unless File.identical?(file, path) && Digest::SHA256.file(path).hexdigest == digest.hexdigest
         return unless @settings.reload.object_store.values_at("enabled", "rebalance") == [true, true]
         return unless post.media_identity_scope.where(upstream_state: "available", account_scope: "", archive_key: "").exists?
@@ -236,10 +236,19 @@ module UpstreamMirror
       end
     end
 
+    def with_temporary_source(bytes, extension)
+      with_stage(bytes) do
+        Tempfile.create([".sample-source-", ".#{extension}"], staging_directory, binmode: true) do |file|
+          yield file
+        end
+      end
+    end
+
     private
 
     def upload_or_fallback(relative, file)
-      object_store.upload!(relative, file)
+      asset = object_store.upload!(relative, file)
+      object_store.prime(asset, file)
     rescue Client::Unavailable => error
       begin
         allocate(file.size, local_only: true) do |fallback, _|

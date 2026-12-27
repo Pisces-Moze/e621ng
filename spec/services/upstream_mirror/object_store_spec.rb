@@ -15,6 +15,7 @@ RSpec.describe UpstreamMirror::ObjectStore do
   end
 
   before do
+    described_class::HOT.clear
     Rails.cache.delete(described_class::FAILURE_KEY)
     client = s3
     allow(Aws::S3::Client).to receive(:new).and_return(client)
@@ -100,8 +101,14 @@ RSpec.describe UpstreamMirror::ObjectStore do
       expect(storage.candidates).to be_empty
       asset = storage.find(key, 4)
       expect(asset.key).to eq(key)
+      data = +""
+      storage.object_store.read(asset, range: 1..2) { |chunk| data << chunk }
+      expect(data).to eq("at")
+      expect(s3.api_requests.last[:operation_name]).to eq(:head_object)
+      described_class::HOT.clear
       storage.with_file(asset) { |path| expect(File.binread(path)).to eq("data") }
       expect(s3.api_requests.last[:params]).to include(if_match: "rev1", key: "e621-mirror/v1/#{key}")
+      expect { storage.with_file(asset) { |path| expect(File.binread(path)).to eq("data") } }.not_to change { s3.api_requests.size }
       expect(Dir.children(File.join(root, ".staging"))).to be_empty
     end
   end

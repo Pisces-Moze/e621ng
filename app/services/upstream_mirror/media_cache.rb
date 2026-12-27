@@ -14,6 +14,7 @@ module UpstreamMirror
     MAX_PREVIEW_BYTES = 5.megabytes
     SAMPLE_EXTENSIONS = %w[jpg jpeg png webp avif].freeze
     SAMPLE_KINDS = %i[sample sample_webp].freeze
+    Generated = Data.define(:data, :mime)
 
     def initialize(post, storage: nil)
       @post = post
@@ -31,8 +32,7 @@ module UpstreamMirror
         (storage.find(relative_path(:generated_preview)) if kind == :preview)
     end
 
-    def type(kind)
-      asset = cached_asset(kind)
+    def type(kind, asset = cached_asset(kind))
       path = asset.is_a?(ObjectStore::Asset) ? asset.key : asset
       TYPES.fetch(File.extname((path || relative_path(kind)).to_s).delete_prefix("."), "application/octet-stream")
     end
@@ -80,28 +80,36 @@ module UpstreamMirror
     end
 
     def fetch_sample!(kind)
-      return unless SAMPLE_EXTENSIONS.include?(@post.file_ext)
-      return unless @post.md5.present?
+      return unless SAMPLE_KINDS.include?(kind) && SAMPLE_EXTENSIONS.include?(@post.file_ext) && relative_path(kind)
 
       cached = cached_asset(kind)
       return cached if cached
+      pending = Rails.cache.read(pending_key(kind))
+      return generated(kind, pending) if pending
 
-      original = cached_asset(:original)
-      if original.nil? && @post.media_health.dig("original", "state") != "missing"
-        original = cache_media!(:original, raise_errors: true)
-      end
-      return unless original
-
-      jpg = webp = nil
-      storage.with_file(original) do |path|
+      jpg = webp = result = nil
+      with_sample_source do |path|
         verify_original!(path)
         dimensions = ImageSampler.oriented_dimensions(path)
-        return if ImageSampler.calc_dimensions_for_sample(*dimensions).first >= 1
-
-        ImageSampler.sample(path, dimensions) => { jpg:, webp: }
-        write_derivatives!(sample: jpg, sample_webp: webp)
+        if ImageSampler.calc_dimensions_for_sample(*dimensions).first >= 1
+          # Metadata may predate a dimension correction. Never upscale.
+          pair = ImageSampler.gen_target_image(path, dimensions, dimensions.min)
+        else
+          pair = ImageSampler.sample(path, dimensions)
+        end
+        pair => { jpg:, webp: }
+        files = { sample: jpg, sample_webp: webp }
+        if storage.object_store && queue_samples(files)
+          result = generated(kind, File.binread(files.fetch(kind).path))
+        else
+          begin
+            write_derivatives!(files.slice(kind).merge(files.except(kind)))
+          rescue Client::Unavailable
+            result = generated(kind, File.binread(files.fetch(kind).path))
+          end
+        end
       end
-      cached_asset(kind)
+      result || cached_asset(kind)
     rescue VipsCommand::Error, ExternalCommand::TimeoutError, SystemCallError, IOError, RuntimeError => error
       raise Client::Unavailable, "本地样图生成失败（#{error.class}）。"
     ensure
@@ -109,7 +117,66 @@ module UpstreamMirror
       webp&.close!
     end
 
+    def persist_samples!
+      SAMPLE_KINDS.each do |kind|
+        key = pending_key(kind)
+        data = Rails.cache.read(key)
+        next unless data
+
+        unless cached_asset(kind)
+          storage.write(relative_path(kind), data.bytesize, kind: kind) { |file, _| file.write(data) }
+        end
+        Rails.cache.delete(key)
+      end
+    end
+
     private
+
+    def pending_key(kind)
+      ["mirror-sample-v1", relative_path(kind)]
+    end
+
+    def generated(kind, data)
+      Generated.new(data, kind == :sample_webp ? "image/webp" : "image/jpeg")
+    end
+
+    def queue_samples(files)
+      return false unless files.values.all? { |file| file.size <= 768.kilobytes }
+      saved = files.all? do |kind, file|
+        Rails.cache.write(pending_key(kind), File.binread(file.path), expires_in: 15.minutes, compress: false)
+      end
+      return false unless saved
+
+      UpstreamMirrorSampleJob.perform_async(@post.id, @post.media_identity)
+      true
+    rescue RedisClient::Error
+      false
+    end
+
+    def with_sample_source(&block)
+      original = cached_asset(:original)
+      return storage.with_file(original, &block) if original
+      return unless @post.upstream_state == "available" && @post.archive_key.blank? && source(:original)
+      return if @post.media_health.dig("original", "state") == "missing"
+
+      waiting = @post.media_retry_at&.future?
+      if waiting && !@post.media_error.to_s.match?(/空间|缓存盘|对象存储/)
+        raise Client::Unavailable, "原件正在等待重试。"
+      end
+      bytes = @post.file_size.to_i
+      if bytes.positive? && (waiting || storage.candidates(bytes).empty?)
+        # Temporary workspace has a separate safety floor. Never let a
+        # persistent-cache reservation failure turn into a missing image.
+        return storage.with_temporary_source(bytes, @post.file_ext) do |file|
+          download!(:original, file, bytes)
+          file.flush
+          yield file.path
+        end
+      end
+
+      original = cache_media!(:original, raise_errors: true)
+      storage.with_file(original, &block) if original
+    end
 
     def cache_generated_preview!(raise_errors:)
       path = generate_preview!

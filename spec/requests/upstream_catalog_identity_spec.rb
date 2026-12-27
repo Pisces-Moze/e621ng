@@ -111,6 +111,40 @@ RSpec.describe "Upstream catalog identity" do
     expect(response.status).to eq(416)
   end
 
+  it "serves 850px samples before uploading and checks identity before persisting both encodings" do
+    sign_in_as CurrentUser.user
+    allow(UpstreamMirror::Client).to receive(:enabled?).and_return(true)
+    allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+    image = create(:post, rating: "s")
+    Dir.mktmpdir do |root|
+      fixture = File.join(root, "source.png")
+      ExternalCommand.run(Danbooru.config.vips_path, "black", fixture, "1700", "1200", timeout: 10)
+      md5 = Digest::MD5.file(fixture).hexdigest
+      image.update_columns(md5: md5, file_ext: "png", image_width: 1700, image_height: 1200)
+      mirror = UpstreamMirrorPost.create!(upstream_id: 8_765_431, native_post: image, md5: md5, file_ext: "png",
+                                         file_size: File.size(fixture), upstream_state: "available")
+      folder = File.join(root, "public", md5.first(2))
+      FileUtils.mkdir_p(folder)
+      File.rename(fixture, File.join(folder, "#{md5}-original.png"))
+      allow(UpstreamMirror::Storage).to receive(:default_path).and_return(root)
+      storage = UpstreamMirror::Storage.new(nil)
+      allow(storage).to receive(:object_store).and_return(double(find: nil))
+      allow(UpstreamMirror::Storage).to receive(:new).and_return(storage)
+      expect(UpstreamMirrorSampleJob).to receive(:perform_async).once.with(mirror.id, mirror.media_identity)
+      get upstream_mirror_media_path(image.id, "sample_webp")
+      expect(response.media_type).to eq("image/webp")
+      expect(response.body.b.byteslice(8, 4)).to eq("WEBP")
+      get upstream_mirror_media_path(image.id, "sample")
+      expect(response.media_type).to eq("image/jpeg")
+      expect(response.body.b).to start_with("\xFF\xD8".b)
+      UpstreamMirrorSampleJob.new.perform(mirror.id, [])
+      expect(Dir.children(folder).size).to eq(1)
+      expect(storage).to receive(:allocate).twice.and_yield(root, 100_000)
+      UpstreamMirrorSampleJob.new.perform(mirror.id, mirror.media_identity)
+      expect(Dir.children(folder).size).to eq(3)
+    end
+  end
+
   it "creates and reuses 850px samples while serving the original separately" do
     sign_in_as CurrentUser.user
     allow(UpstreamMirror::Client).to receive(:enabled?).and_return(true)

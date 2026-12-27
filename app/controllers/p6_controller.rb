@@ -29,10 +29,14 @@ class P6Controller < RecommendationsController
 
     first_id = positive_first_id
     if @channel == "recommended" && CurrentUser.user.is_logged_in?
-      @list = session["p6_list_v3"] unless params[:refresh] == "1"
+      @list = session["p6_list_v4"] unless params[:refresh] == "1"
       ids = RecommendationList.ids(@list)
       if ids.empty? && params[:refresh] != "1"
         ids = Rails.cache.read(p6_ranked_ids_key) || []
+      end
+      if page == 1 && ids.any?
+        ids -= delivery_history.recent
+        @list = nil
       end
       if ids.empty?
         ids = recommendation_ids(CurrentUser.user)
@@ -41,7 +45,7 @@ class P6Controller < RecommendationsController
       end
       if @list.nil? && ids.any?
         @list = RecommendationList.store(ids)
-        session["p6_list_v3"] = @list
+        session["p6_list_v4"] = @list
       end
       ids = ids.excluding(first_id) if first_id
       if ids.empty?
@@ -58,6 +62,7 @@ class P6Controller < RecommendationsController
       @posts, more = database_feed(@channel, page, first_id: first_id)
     end
     @posts.select! { |post| eligible_post?(post, CurrentUser.user) }
+    delivery_history.record(@posts) if @channel == "recommended"
     preload_interactions(@posts)
     @next_feed = p6_feed_path(channel: @channel, page: page + 1, list: @list, first_id: first_id) if more && page < P6_MAX_PAGES
     return unless request.format.json?
@@ -270,21 +275,24 @@ class P6Controller < RecommendationsController
   def render_first_work
     user = CurrentUser.user
     ranked = if @channel == "recommended"
-      RecommendationList.ids(session["p6_list_v3"]).presence || Rails.cache.read(p6_ranked_ids_key) || []
+      RecommendationList.ids(session["p6_list_v4"]).presence || Rails.cache.read(p6_ranked_ids_key) || []
     else
       []
     end
-    if @channel == "recommended" && ranked.empty?
-      ranked = quick_recommendation_ids(user)
+    if @channel == "recommended"
+      served = delivery_history.recent
+      ranked -= served
+      ranked = quick_recommendation_ids(user) - served if ranked.empty?
     end
     ids = ranked.first(8)
     candidates = Post.where(id: ids).in_order_of(:id, ids).includes(:uploader, :upstream_mirror_post)
     @posts = candidates.select { |post| eligible_post?(post, user) }
     if @posts.empty?
-      @posts = ordered_feed("hot").limit(8).includes(:uploader, :upstream_mirror_post)
+      @posts = ordered_feed("hot").where.not(id: Array(served).first(200)).limit(8).includes(:uploader, :upstream_mirror_post)
                                   .select { |post| eligible_post?(post, user) }
     end
     @posts = @posts.first(1)
+    delivery_history.record(@posts) if @channel == "recommended"
     preload_interactions(@posts)
     preload_author_payloads(@posts, cached_stats_only: true)
     preload_child_posts(@posts)
@@ -296,7 +304,7 @@ class P6Controller < RecommendationsController
   end
 
   def p6_ranked_ids_key
-    ["p6-ranked-ids-v1", CurrentUser.id, CurrentSite.id, CurrentUser.safe_mode?, CurrentSite.required_tags]
+    ["p6-ranked-ids-v2", CurrentUser.id, CurrentSite.id, CurrentUser.safe_mode?, CurrentSite.required_tags]
   end
 
   def positive_first_id
@@ -512,7 +520,7 @@ class P6Controller < RecommendationsController
   end
 
   def recommendation_profile(user)
-    RecommendationProfile.new(user, short_video: true)
+    RecommendationProfile.for_feed(user, short_video: true)
   end
 
   def candidate_ids(profile)

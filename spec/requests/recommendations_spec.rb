@@ -44,6 +44,21 @@ RSpec.describe "Personal recommendations" do
     expect(Nokogiri::HTML(response.body).css(".posts-container article.thumbnail").pluck("data-id").map(&:to_i)).to eq(order)
   end
 
+  it "filters delivered cards on refresh without marking an entire frozen list as seen" do
+    sign_in_as member
+    stub_const("RecommendationsController::PAGE_SIZE", 3)
+    works = Array.new(10) { make_post("woodland") }
+    allow(Post).to receive(:tag_match).and_return(Post.where(id: works.map(&:id)))
+    batches = 3.times.map do
+      get recommendations_path(refresh: 1)
+      follow_redirect!
+      expect(response).to have_http_status(:ok)
+      Nokogiri::HTML(response.body).css(".posts-container article.thumbnail").pluck("data-id").map(&:to_i)
+    end
+    expect(batches.flatten.uniq.size).to eq(9)
+    expect(RecommendationVisit.where(user_id: member.id)).to be_empty
+  end
+
   it "uses the normal gallery controls, sidebar and paginator while preserving filters" do
     sign_in_as member
     stub_const("RecommendationsController::PAGE_SIZE", 1)

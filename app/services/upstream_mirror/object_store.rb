@@ -9,6 +9,8 @@ module UpstreamMirror
     FAILURE_KEY = "mirror-s3-write-failure-v1"
     COS_HOST = /\A(?:(?<bucket>[a-z0-9-]+)\.)?cos\.(?<region>[a-z0-9-]+)\.myqcloud\.com\z/
     Asset = Data.define(:store, :key, :bytes, :etag)
+    HOT_LIMIT = 4.megabytes
+    HOT = ActiveSupport::Cache::MemoryStore.new(size: 32.megabytes, expires_in: 10.minutes)
     ERRORS = [Aws::Errors::ServiceError, Seahorse::Client::NetworkingError, Aws::Errors::MissingCredentialsError,
               ActiveSupport::MessageEncryptor::InvalidMessage, IOError, SystemCallError, Timeout::Error].freeze
 
@@ -120,21 +122,42 @@ module UpstreamMirror
       raise Client::Unavailable, "对象存储暂不可写（#{e.class.name.demodulize}）。"
     end
 
-    def read(asset, range: nil, &block)
+    # Only the regular media write path can prime the cache. Offload always
+    # reads back the entire remote object independently before unlinking.
+    def prime(asset, file)
+      HOT.write(hot_key(asset), File.binread(file.path)) if asset.bytes <= HOT_LIMIT
+      asset
+    end
+
+    def read(asset, range: nil, fresh: false, &block)
+      if !fresh && asset.bytes <= HOT_LIMIT
+        key = hot_key(asset)
+        if (data = HOT.read(key))
+          block.call(range ? data.byteslice(range) : data)
+          return
+        end
+        buffer = +"".b unless range
+      end
       params = { bucket: bucket, key: PREFIX + asset.key, if_match: asset.etag }
       params[:range] = "bytes=#{range.begin}-#{range.end}" if range
       remaining = range ? range.size : asset.bytes
       client.get_object(**params) do |chunk|
         remaining -= chunk.bytesize
         raise Client::Unavailable, "对象长度异常。" if remaining.negative?
+        buffer << chunk if buffer
         block.call(chunk)
       end
       raise Client::Unavailable, "对象读取不完整。" unless remaining.zero?
+      HOT.write(key, buffer) if buffer
     rescue *ERRORS => e
       raise Client::Unavailable, "对象暂时无法读取（#{e.class.name.demodulize}）。"
     end
 
     private
+
+    def hot_key(asset)
+      ["cos-v1", @config["endpoint"], bucket, asset.key, asset.etag, asset.bytes]
+    end
 
     def put_verified!(key, body, size, checksum)
       result = client.put_object(bucket: bucket, key: key, body: body, content_md5: checksum)

@@ -14,7 +14,7 @@ class RecommendationsController < ApplicationController
     @tags = params[:tags].is_a?(String) ? params[:tags].strip : ""
 
     # 1) URL 里带了 list：直接渲染冻结结果（F5、前进后退、分页都走这里）
-    if params[:list].present?
+    if params[:list].present? && params[:refresh].blank?
       ids = RecommendationList.ids(params[:list])
       return render_recommendations(ids, token: params[:list]) if ids.any?
     # 2) 没有 list 且不是显式刷新：复用本次会话记住的那份（普通刷新不重算）
@@ -50,6 +50,10 @@ class RecommendationsController < ApplicationController
 
   private
 
+  def delivery_history
+    @delivery_history ||= RecommendationHistory.new(CurrentUser.user)
+  end
+
   def recommendation_ids(user)
     explicit_order = @tags.present? && TagQuery.has_metatag?(@tags, "order")
     profile = recommendation_profile(user) unless explicit_order
@@ -69,10 +73,12 @@ class RecommendationsController < ApplicationController
     touched = Favorite.where(user_id: user.id, post_id: candidates.map(&:id)).pluck(:post_id).to_set
     touched.merge(PostVote.where(user_id: user.id, post_id: candidates.map(&:id), score: [-1, 1]).pluck(:post_id))
     eligible = candidates.select { |post| !touched.include?(post.id) && eligible_post?(post, user) }
-    ranked = explicit_order ? eligible : profile.rank(eligible, discovery: discovery)
-    if @tags.empty?
-      ranked = profile.cold_start? ? mix_cold_start(ranked) : profile.blend_preferred(ranked)
-    end
+    return eligible.first(MAX_PAGES * PAGE_SIZE).map(&:id) if explicit_order
+
+    served = @tags.empty? || params[:refresh] == "1" ? delivery_history.recent : []
+    ranked = profile.rank(eligible, discovery: discovery, served: served,
+                          refresh: params[:refresh] == "1", diversify: @tags.empty?)
+    ranked = mix_cold_start(ranked) if @tags.empty? && profile.cold_start?
     ranked.first(MAX_PAGES * PAGE_SIZE).map(&:id)
   end
 
@@ -83,6 +89,7 @@ class RecommendationsController < ApplicationController
     records = Post.where(id: page_ids).includes(:upstream_mirror_post)
                   .select { |post| eligible_post?(post, user) }.index_by(&:id)
     entries = page_ids.filter_map { |id| records[id] }
+    delivery_history.record(entries)
     @posts = Danbooru::Paginator::PaginatedArray.new(entries, pagination_mode: :numbered, current_page: page,
                                                      records_per_page: PAGE_SIZE, total_count: ids.size)
     @recommendation_list_token = token
@@ -107,12 +114,14 @@ class RecommendationsController < ApplicationController
   end
 
   def recommendation_profile(user)
-    RecommendationProfile.new(user)
+    RecommendationProfile.for_feed(user)
   end
 
   def candidate_ids(profile)
-    strongest_topics = profile.top_tags(6)
+    topics = profile.top_tags(20)
+    strongest_topics = topics.first(3) + topics.drop(3).sample(4)
     pairs = strongest_topics.first(3).combination(2).to_a
+    pairs |= strongest_topics.drop(1).each_slice(2).select { |pair| pair.size == 2 }
     candidates = pairs.flat_map do |names|
       Post.tag_match("#{names.join(' ')} order:created", free_tags_count: names.size + 1).limit(MATCH_LIMIT).ids
     end
@@ -122,6 +131,16 @@ class RecommendationsController < ApplicationController
     end
     strongest_topics.each do |name|
       candidates.concat(Post.tag_match("#{name} order:created", free_tags_count: 2).limit(INDIVIDUAL_TOPIC_LIMIT).ids)
+    end
+    if params[:refresh] == "1"
+      # Retrieve different slices of the catalog instead of only reshuffling
+      # the same top-scoring ids. Keep an unfiltered route for cold starts.
+      [strongest_topics.drop(1), profile.top_authors(12).sample(5), []].uniq.each do |names|
+        query = (names.map { |name| "~#{name}" } << "order:created").join(" ")
+        result = Post.tag_match(query, free_tags_count: names.size + 1)
+        result.search.definition.update(from: rand(1..8) * MATCH_LIMIT) if result.is_a?(DocumentStore::Response)
+        candidates.concat(result.limit(MATCH_LIMIT).ids)
+      end
     end
     [profile.top_authors, profile.top_tags].reject(&:empty?).each do |names|
       query = names.map { |name| "~#{name}" }.join(" ")

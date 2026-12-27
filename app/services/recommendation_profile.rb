@@ -6,11 +6,15 @@ class RecommendationProfile
   DISLIKE_WEIGHT = -7.0
   FAVORITE_WEIGHT = 8.0
   RECOMMENDATION_BONUS = 1.6
-  DIVERSITY_WINDOW = 24
   SHORT_VIEW_MS = 3_000
   MIN_QUICK_SKIPS = 3
 
   attr_reader :authors, :tags, :ratings, :discovery_seeds
+
+  def self.for_feed(user, short_video: false)
+    key = ["feed-profile-v1", user.id, user.created_at.to_f, CurrentSite.id, CurrentUser.safe_mode?, short_video]
+    Cache.fetch(key, expires_in: 60.seconds) { new(user, short_video: short_video) }
+  end
 
   def self.literal_tag?(name)
     name.match?(/\A[^\s:!~*?{},]+\z/) && !name.start_with?("-") && name.bytesize <= 160
@@ -27,6 +31,8 @@ class RecommendationProfile
     @viewed = {}
     @tag_evidence = Hash.new(0)
     build
+    @user_id = user.id
+    @user = nil # Never put a user record in the profile cache.
   end
 
   def top_authors(limit = 8)
@@ -41,101 +47,48 @@ class RecommendationProfile
     [authors, tags, ratings].all? { |weights| weights.values.all?(&:zero?) }
   end
 
-  def score(post, display_score: post.display_score)
+  def score(post, display_score: post.display_score, peers: 0)
     names = post.tag_array
-    matched_authors = names.sum { |name| Math.asinh(authors[name] / 3.0) }.clamp(-2.5, 2.5)
-    matched_tags = names.sum { |name| topic_strength(name) }
-    focus = preferred_topics
-    overlap = names.select { |name| focus.key?(name) }
-    coverage = overlap.sum { |name| focus.fetch(name) } / [focus.values.sum, 2.0].max
-    multi_tag_bonus = 2.25 * Math.log2([overlap.size, 1].max)
-    joint = [matched_authors, matched_tags].min.clamp(0.0, 5.0)
-    popularity = Math.log(1 + display_score.to_i.clamp(0, 1_000)) * 0.16
-    recency = 0.65 * decay(post.created_at, 45.days)
-    seen_penalty = @viewed[post.id] ? 2.8 * decay(@viewed.fetch(post.id), 120.days) : 0.0
-
-    creator_bonus = @short_video ? names.sum { |name| @liked_creators[name] }.clamp(0, 2.4) : 0.0
-    creator_bonus + 1.8 * matched_authors + matched_tags + 1.5 * joint + 3.0 * coverage + multi_tag_bonus +
-      0.35 * Math.asinh(ratings[post.rating]) + popularity + recency - seen_penalty
+    creator = names.sum { |name| Math.asinh(authors.fetch(name, 0.0) / 3.0) }.clamp(-2.5, 2.5)
+    # Saturate evidence per tag and normalize by match count. Keep negative
+    # signals outside the positive cap so stuffing tags cannot hide dislikes.
+    @strengths ||= tags.keys.index_with { |name| topic_strength(name) }
+    matches = names.filter_map { |name| @strengths[name] }
+    positive, negative = matches.partition(&:positive?)
+    strongest = positive.max(8).map { |value| 2.0 * Math.tanh(value / 2.0) }
+    topics = strongest.sum / Math.sqrt([strongest.size, 1].max) + negative.min(4).sum
+    overlap = names.count { |name| preferred_topics.key?(name) }
+    RecommendationMixer.weighted_score(
+      creator: creator, topics: topics, joint: [creator, topics].min.clamp(0.0, 2.5),
+      coverage: Math.log2(1 + overlap), rating: Math.asinh(ratings[post.rating]),
+      quality: Math.log(1 + display_score.to_i.clamp(0, 1_000)), freshness: decay(post.created_at, 45.days),
+      affinity: @short_video ? names.sum { |name| @liked_creators[name] }.clamp(0, 2.4) : 0,
+      peers: Math.log2(1 + peers).clamp(0.0, 3.0),
+      seen: @viewed[post.id] ? decay(@viewed.fetch(post.id), 120.days) : 0.0
+    )
   end
 
-  # Bounded MMR reranking. Only nearby candidates can trade places.
-  def rank(posts, discovery: {})
+  def rank(posts, discovery: {}, served: [], refresh: false, diversify: true)
     ids = posts.map(&:id)
-    @viewed = RecommendationVisit.where(user_id: @user.id, post_id: ids).pluck(:post_id, :seen_at).to_h
+    @viewed = RecommendationVisit.where(user_id: @user_id, post_id: ids | posts.filter_map(&:parent_id)).pluck(:post_id, :seen_at).to_h
     candidate_tags = posts.flat_map(&:tag_array).uniq
     artists = (candidate_tags - @history_tag_categories.keys).each_slice(2_000).flat_map do |names|
       Tag.where(category: Tag.categories.artist, name: names).pluck(:name)
     end.to_set
     candidate_tags.each { |name| artists.add(name) if @history_tag_categories[name] == Tag.categories.artist }
-    # Only scoring needs upstream metadata. Avoid loading comments, tags and other JSON for every candidate.
     upstream_totals = UpstreamMirrorPost.where(native_post_id: ids)
                                        .pluck(:native_post_id, Arel.sql("upstream_data #>> '{score,total}'")).to_h
+    @strengths = tags.keys.index_with { |name| topic_strength(name) }
     scores = posts.to_h do |post|
-      peer_count = discovery.fetch(post.id, 0)
-      bonus = [0.55 * Math.log2(peer_count + 1), 1.5].min
-      display_score = post.score && post.score + upstream_totals[post.id].to_i
-      [post.id, score(post, display_score: display_score) + bonus]
+      total = post.score.to_i + upstream_totals[post.id].to_i
+      [post.id, score(post, display_score: total, peers: discovery.fetch(post.id, 0))]
     end
-    topics = posts.to_h { |post| [post.id, post.tag_array & preferred_topics.keys] }
-    creators = posts.to_h { |post| [post.id, post.tag_array.select { |name| artists.include?(name) }] }
-    candidates = posts.sort_by { |post| [-scores.fetch(post.id), -post.id] }
-    selected = []
-    recent = []
-    recent_artists = []
-    until candidates.empty?
-      index = candidates.first(DIVERSITY_WINDOW).each_with_index.max_by do |post, _|
-        names = topics.fetch(post.id)
-        similarity = recent.map do |previous|
-          overlap = (names & previous).size
-          overlap.fdiv([names.size + previous.size - overlap, 1].max)
-        end.max || 0.0
-        repeated = recent_artists.count { |previous| creators.fetch(post.id).intersect?(previous) }
-        scores.fetch(post.id) - 0.9 * similarity - 0.8 * Math.log2(1 + repeated)
-      end.last
-      post = candidates.delete_at(index)
-      selected << post
-      recent << topics.fetch(post.id)
-      recent_artists << creators.fetch(post.id)
-      recent.shift if recent.size > 4
-      recent_artists.shift if recent_artists.size > 6
-    end
-    selected
-  end
-
-  # Keep a rolling majority of qualified topic matches near the top when available.
-  # Reserve no slots when there is no meaningful positive topic evidence.
-  def blend_preferred(ranked)
-    strongest = top_tags(8)
-    return ranked if strongest.empty?
-
-    threshold = topic_strength(strongest.first) * 0.3
-    focus = strongest.select { |name| topic_strength(name) >= threshold }.to_set
-    seen_before = @viewed
-    matches = ranked.select do |post|
-      !seen_before.key?(post.id) && post.tag_array.any? { |name| focus.include?(name) } &&
-        post.tag_array.sum { |name| topic_strength(name) }.positive?
-    end
-    selected = Set.new
-    remaining = ranked.each
-    preferred = matches.each
-    ranked.each_index.map do |index|
-      source = index % 5 < 3 ? preferred : remaining
-      post = next_unselected(source, selected) || next_unselected(remaining, selected)
-      selected.add(post.id)
-      post
-    end
+    topics = diversify ? top_tags(8) : []
+    RecommendationMixer.new(viewed: @viewed, served: served, artists: artists, refresh: refresh,
+                            dominant: topics.first, secondary: topics.drop(1)).mix(posts, scores)
   end
 
   private
-
-  def next_unselected(source, selected)
-    loop do
-      post = source.next
-      return post unless selected.include?(post.id)
-    end
-    nil
-  end
 
   def visit_weight(visit)
     return 0.0 unless visit
