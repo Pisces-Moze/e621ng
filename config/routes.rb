@@ -82,6 +82,8 @@ Rails.application.routes.draw do
       patch :cache_policy, on: :member
       patch :sync_controls, on: :member
       patch :cache_storage, on: :member
+      patch :object_storage, on: :member
+      patch :database_maintenance, on: :member
     end
     resources :discord_reports, only: %i[index]
     resources :exceptions, only: %i[index show]

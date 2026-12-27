@@ -66,7 +66,7 @@ class UpstreamMirrorController < ApplicationController
 
     @media = UpstreamMirror::MediaCache.new(@post)
     if @post.upstream_state == "available" &&
-       %i[original preview].any? { |kind| @media.source(kind) && !@media.local_path(kind) }
+       %i[original preview].any? { |kind| @media.source(kind) && !@media.cached_asset(kind) }
       UpstreamMirrorCacheJob.enqueue(@post)
     end
     @artists = artists_for(@post)
@@ -92,7 +92,7 @@ class UpstreamMirrorController < ApplicationController
       return serve_file(path, cache.type(kind), false)
     end
 
-    path = cache.local_path(kind)
+    path = cache.cached_asset(kind)
     path ||= cache.fetch_preview! if kind == :preview
     if path
       @revalidate_derivative = kind == :preview && !@restricted && params[:download] != "1"
@@ -176,7 +176,35 @@ class UpstreamMirrorController < ApplicationController
     artists
   end
 
+  # Keep the same authorization checks and same-origin URLs as local media.
+  def serve_object(asset, mime, download)
+    size = asset.bytes
+    response.headers["Accept-Ranges"] = "bytes"
+    return if @revalidate_derivative && !stale?(etag: [asset.key, asset.etag])
+    ranges = Rack::Utils.get_byte_ranges(request.get_header("HTTP_RANGE"), size)
+    if ranges && ranges.size != 1
+      response.headers["Content-Range"] = "bytes */#{size}"
+      return head :range_not_satisfiable
+    end
+    range = ranges&.first
+    if range
+      self.status = 206
+      response.headers["Content-Range"] = "bytes #{range.begin}-#{range.end}/#{size}"
+    end
+    response.headers["Content-Length"] = (range ? range.size : size).to_s
+    response.headers["Content-Type"] = mime
+    response.headers["Content-Disposition"] = ActionDispatch::Http::ContentDisposition.format(
+      disposition: download || mime == "application/octet-stream" ? "attachment" : "inline",
+      filename: File.basename(asset.key).sub(/-(?:original|preview|sample(?:_webp)?)\./, ".")
+    )
+    self.response_body = Enumerator.new do |stream|
+      asset.store.read(asset, range: range) { |chunk| stream << chunk } unless request.head?
+    end
+  end
+
   def serve_file(path, mime, download)
+    return serve_object(path, mime, download) if path.is_a?(UpstreamMirror::ObjectStore::Asset)
+
     status_code, headers, body = Rack::Files.new(nil).serving(Rack::Request.new(request.env), path)
     headers.each { |key, value| response.headers[key] = value }
     response.headers["Accept-Ranges"] = "bytes"

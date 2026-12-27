@@ -56,36 +56,29 @@ module UpstreamMirror
       version = Digest::MD5.hexdigest([user.upstream_id, avatar_id, row.md5, profile["updated_at"]].join(":"))
       relative = File.join("public", "avatars", "#{version}-avatar_preview.jpg")
       storage = Storage.new
-      cached = storage.paths.map { |root| File.join(root, relative) }.find { |path| File.file?(path) && File.size?(path) }
+      cached = storage.find(relative)
       return cached if cached
 
       if profile["has_cropped_avatar"] && fetch
         begin
-          storage.allocate(5.megabytes) do |root, budget|
-            path = File.join(root, relative)
-            FileUtils.mkdir_p(File.dirname(path))
-            Tempfile.create(".avatar-", File.dirname(path), binmode: true) do |file|
-              Client.new.avatar(user.upstream_id) do |response|
-                raise Client::Unavailable, "头像格式不正确。" unless response["Content-Type"].to_s.start_with?("image/jpeg")
-                response.read_body do |chunk|
-                  raise Client::Unavailable, "头像过大。" if file.size + chunk.bytesize > [budget, 5.megabytes].min
-                  file.write(chunk)
-                end
+          storage.write(relative, 5.megabytes, kind: :avatar_preview) do |file, budget|
+            Client.new.avatar(user.upstream_id) do |response|
+              raise Client::Unavailable, "头像格式不正确。" unless response["Content-Type"].to_s.start_with?("image/jpeg")
+              response.read_body do |chunk|
+                raise Client::Unavailable, "头像过大。" if file.size + chunk.bytesize > budget
+                file.write(chunk)
               end
-              file.rewind
-              raise Client::Unavailable, "头像内容无效。" unless file.read(2) == "\xFF\xD8".b
-              file.close
-              File.rename(file.path, path)
             end
-            cached = path
+            file.rewind
+            raise Client::Unavailable, "头像内容无效。" unless file.read(2) == "\xFF\xD8".b
           end
-          return cached
+          return storage.find(relative)
         rescue Client::Error
           # A stale crop can disappear before the public profile is updated.
         end
       end
       cache = MediaCache.new(row)
-      cache.local_path(:preview) || (cache.fetch_preview! if fetch)
+      cache.cached_asset(:preview) || (cache.fetch_preview! if fetch)
     end
   end
 end

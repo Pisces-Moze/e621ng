@@ -25,6 +25,7 @@ gem "dalli", "3.2.15" # Held on 3.2.x: 5.x needs memcached 1.6+ and 4.x+ crashes
 gem "opensearch-ruby", "3.4.0"
 gem "pg", "1.7.0"
 gem "redis", "6.0.0"
+gem "aws-sdk-s3", "~> 1.240", require: false
 
 ### Background jobs
 gem "sidekiq", "8.1.7"

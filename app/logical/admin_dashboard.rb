@@ -56,13 +56,7 @@ class AdminDashboard
   end
 
   def disks
-    storage = UpstreamMirror::Storage.new
-    storage.mounts.map do |mount|
-      path = mount.fetch("path")
-      space = storage.space(path)
-      cache = storage.cache_usage(path) if space
-      [path, space, cache]
-    end
+    UpstreamMirror::Storage.new.disks
   end
 
   def tag_aliases

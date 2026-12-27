@@ -21,13 +21,20 @@ module UpstreamMirror
     end
 
     def local_path(kind)
+      asset = cached_asset(kind)
+      asset if asset.is_a?(String)
+    end
+
+    def cached_asset(kind)
       expected_size = @post.file_size if kind == :original && @post.file_size.to_i.positive?
-      cached_path(relative_path(kind), expected_size: expected_size) ||
-        (cached_path(relative_path(:generated_preview)) if kind == :preview)
+      storage.find(relative_path(kind), expected_size) ||
+        (storage.find(relative_path(:generated_preview)) if kind == :preview)
     end
 
     def type(kind)
-      TYPES.fetch(File.extname((local_path(kind) || relative_path(kind)).to_s).delete_prefix("."), "application/octet-stream")
+      asset = cached_asset(kind)
+      path = asset.is_a?(ObjectStore::Asset) ? asset.key : asset
+      TYPES.fetch(File.extname((path || relative_path(kind)).to_s).delete_prefix("."), "application/octet-stream")
     end
 
     def source_type(kind)
@@ -44,11 +51,11 @@ module UpstreamMirror
     def cache_media!(kind, raise_errors: false)
       current = @post.upstream_state == "available" && @post.archive_key.blank?
       fallback = kind == :preview && (!current || !source(:preview) || @post.media_health.dig("preview", "state") == "missing")
-      return unless (current && source(kind)) || (fallback && local_path(:original))
+      return unless (current && source(kind)) || (fallback && cached_asset(:original))
 
       prefix = kind == :preview ? "preview" : "media"
       if @post["#{prefix}_retry_at"]&.future?
-        return cache_generated_preview!(raise_errors: raise_errors) if kind == :preview && local_path(:original)
+        return cache_generated_preview!(raise_errors: raise_errors) if kind == :preview && cached_asset(:original)
 
         return
       end
@@ -59,9 +66,9 @@ module UpstreamMirror
         copy!(kind)
       end
       report(kind, nil, 0, nil) if @post["#{prefix}_error"].present?
-      local_path(kind)
+      cached_asset(kind)
     rescue Client::Error, SystemCallError, IOError => error
-      if kind == :preview && !fallback && error.is_a?(Client::Error) && local_path(:original)
+      if kind == :preview && !fallback && error.is_a?(Client::Error) && cached_asset(:original)
         return cache_generated_preview!(raise_errors: raise_errors)
       end
 
@@ -76,24 +83,25 @@ module UpstreamMirror
       return unless SAMPLE_EXTENSIONS.include?(@post.file_ext)
       return unless @post.md5.present?
 
-      cached = local_path(kind)
+      cached = cached_asset(kind)
       return cached if cached
 
-      original = local_path(:original)
+      original = cached_asset(:original)
       if original.nil? && @post.media_health.dig("original", "state") != "missing"
         original = cache_media!(:original, raise_errors: true)
       end
       return unless original
 
-      verify_original!(original)
-      dimensions = ImageSampler.oriented_dimensions(original)
-      if ImageSampler.calc_dimensions_for_sample(*dimensions).first >= 1
-        return
-      end
+      jpg = webp = nil
+      storage.with_file(original) do |path|
+        verify_original!(path)
+        dimensions = ImageSampler.oriented_dimensions(path)
+        return if ImageSampler.calc_dimensions_for_sample(*dimensions).first >= 1
 
-      ImageSampler.sample(original, dimensions) => { jpg:, webp: }
-      write_derivatives!(sample: jpg, sample_webp: webp)
-      local_path(kind)
+        ImageSampler.sample(path, dimensions) => { jpg:, webp: }
+        write_derivatives!(sample: jpg, sample_webp: webp)
+      end
+      cached_asset(kind)
     rescue VipsCommand::Error, ExternalCommand::TimeoutError, SystemCallError, IOError, RuntimeError => error
       raise Client::Unavailable, "本地样图生成失败（#{error.class}）。"
     ensure
@@ -122,23 +130,29 @@ module UpstreamMirror
     end
 
     def generate_preview!
-      return local_path(:preview) if local_path(:preview)
+      return cached_asset(:preview) if cached_asset(:preview)
 
-      original = local_path(:original)
+      original = cached_asset(:original)
       return unless original
 
-      verify_original!(original)
-      ImageSampler.with_still_image(original, file_ext: @post.file_ext) do |still|
+      storage.with_file(original) do |path|
+        verify_original!(path)
+        generate_still!(path)
+      end
+      @post.media_identity_scope.update_all(preview_cached_at: Time.current)
+      cached_asset(:preview)
+    rescue VipsCommand::Error, ExternalCommand::TimeoutError, RuntimeError => error
+      raise Client::Unavailable, "本地缩略图生成失败（#{error.class}）。"
+    end
+
+    def generate_still!(path)
+      ImageSampler.with_still_image(path, file_ext: @post.file_ext) do |still|
         ImageSampler.thumbnail(still, ImageSampler.oriented_dimensions(still)) => { jpg:, webp: }
         write_derivatives!(generated_preview: jpg)
       ensure
         jpg&.close!
         webp&.close!
       end
-      @post.media_identity_scope.update_all(preview_cached_at: Time.current)
-      local_path(:preview)
-    rescue VipsCommand::Error, ExternalCommand::TimeoutError, RuntimeError => error
-      raise Client::Unavailable, "本地缩略图生成失败（#{error.class}）。"
     end
 
     def verify_original!(path)
@@ -148,24 +162,8 @@ module UpstreamMirror
     end
 
     def write_derivatives!(files)
-      storage.allocate(files.values.sum(&:size)) do |root, _|
-        files.each do |kind, source|
-          path = File.join(root, relative_path(kind))
-          FileUtils.mkdir_p(File.dirname(path))
-          Tempfile.create(".derivative-", File.dirname(path), binmode: true) do |file|
-            IO.copy_stream(source.path, file)
-            file.close
-            File.rename(file.path, path)
-          end
-        end
-      end
-    end
-
-    def cached_path(relative, expected_size: nil)
-      return unless relative
-
-      storage.paths.lazy.map { |root| File.join(root, relative) }.find do |path|
-        File.file?(path) && (!expected_size || File.size?(path) == expected_size)
+      files.each do |kind, source|
+        storage.write(relative_path(kind), source.size, kind: kind) { |file, _| IO.copy_stream(source.path, file) }
       end
     end
 
@@ -181,7 +179,7 @@ module UpstreamMirror
     end
 
     def relative_path(kind)
-      return unless @post.md5
+      return unless @post.md5.to_s.match?(/\A[a-f0-9]{32}\z/)
 
       extension = case kind
                   when :generated_preview, :sample then ".jpg"
@@ -200,17 +198,9 @@ module UpstreamMirror
       relative = relative_path(kind)
       return unless relative
 
-      unless local_path(kind)
+      unless cached_asset(kind)
         bytes = kind == :preview ? MAX_PREVIEW_BYTES : @post.file_size
-        storage.allocate(bytes) do |root, budget|
-          path = File.join(root, relative)
-          FileUtils.mkdir_p(File.dirname(path))
-          Tempfile.create(".incoming-", File.dirname(path), binmode: true) do |file|
-            download!(kind, file, budget)
-            file.close
-            File.rename(file.path, path)
-          end
-        end
+        storage.write(relative, bytes, kind: kind) { |file, budget| download!(kind, file, budget) }
       end
       column = kind == :preview ? :preview_cached_at : :cached_at
       @post.media_identity_scope.where(upstream_state: "available", column => nil).update_all(column => Time.current)

@@ -3497,6 +3497,17 @@ ALTER SEQUENCE public.upstream_mirror_posts_id_seq OWNED BY public.upstream_mirr
 
 
 --
+-- Name: upstream_mirror_objects; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.upstream_mirror_objects (
+    object_key character varying NOT NULL,
+    bytes bigint NOT NULL,
+    etag character varying NOT NULL
+);
+
+
+--
 -- Name: upstream_mirror_settings; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3522,7 +3533,10 @@ CREATE TABLE public.upstream_mirror_settings (
     last_idle_cache_at timestamp(6) without time zone,
     cache_mounts jsonb DEFAULT '[]'::jsonb NOT NULL,
     sync_controls jsonb DEFAULT '{}'::jsonb NOT NULL,
-    sync_progress jsonb DEFAULT '{}'::jsonb NOT NULL
+    sync_progress jsonb DEFAULT '{}'::jsonb NOT NULL,
+    object_store jsonb DEFAULT '{}'::jsonb NOT NULL,
+    object_usage jsonb DEFAULT '{}'::jsonb NOT NULL,
+    database_maintenance boolean DEFAULT true NOT NULL
 );
 
 
@@ -5446,6 +5460,14 @@ ALTER TABLE ONLY public.upstream_community_entries
 
 ALTER TABLE ONLY public.upstream_mirror_posts
     ADD CONSTRAINT upstream_mirror_posts_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: upstream_mirror_objects upstream_mirror_objects_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.upstream_mirror_objects
+    ADD CONSTRAINT upstream_mirror_objects_pkey PRIMARY KEY (object_key);
 
 
 --
@@ -8344,6 +8366,7 @@ ALTER TABLE ONLY public.novel_reviews
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261226190000'),
 ('20261212060000'),
 ('20261212050000'),
 ('20261212040000'),

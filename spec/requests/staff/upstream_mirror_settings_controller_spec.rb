@@ -76,4 +76,12 @@ RSpec.describe Staff::UpstreamMirrorSettingsController do
     expect(settings.sync_limit("wiki_pages")).to eq(0)
     expect(settings.sync_limit("forum_posts")).to be_positive
   end
+
+  it "accepts old and new disk rows, removes priority, and renders automatic placement" do
+    patch cache_storage_staff_upstream_mirror_settings_path, params: { cache_mounts: "50 | 8 | 写入 | /cache-a\n6 | 只读 | /cache-b" }
+    expect(UpstreamMirrorSetting.current.cache_mounts.first).to eq("path" => "/cache-a", "reserve_gib" => 8, "enabled" => true)
+    get staff_upstream_mirror_settings_path
+    expect(response.body).to include("对象存储", "数据库维护", "原件写入占比")
+    expect(response.body).not_to include("优先级")
+  end
 end

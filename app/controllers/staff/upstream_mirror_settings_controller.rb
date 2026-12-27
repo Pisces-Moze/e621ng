@@ -5,6 +5,8 @@ require "sidekiq/api"
 module Staff
   class UpstreamMirrorSettingsController < ApplicationController
     SYNC_JOBS = {
+      "UpstreamMirrorRebalanceJob" => "低空间原件转存",
+      "UpstreamMirrorMaintenanceJob" => "数据库自动维护",
       "UpstreamMirrorSyncJob" => "作品与标签同步",
       "UpstreamMirrorDashboardSnapshotJob" => "更新面板统计",
       "UpstreamMirrorCatalogJob" => "写入本站目录与安排缓存重试",
@@ -29,6 +31,8 @@ module Staff
       @pauses = %i[api media].index_with { |channel| UpstreamMirror::Client.pause_remaining(channel) }
       @recent_errors = @snapshot&.fetch(:recent_errors, []) || []
       @storage = UpstreamMirror::Storage.new(@settings)
+      @maintenance = Rails.cache.read(UpstreamMirrorMaintenanceJob::CACHE_KEY)
+      @placements = @storage.candidates
       @active_sync_jobs = active_sync_jobs
     end
 
@@ -87,6 +91,27 @@ module Staff
       end
     end
 
+    def object_storage
+      if params[:pause_objects] == "1"
+        @settings.with_lock do
+          @settings.update!(object_store: @settings.object_store.merge("enabled" => false)) if @settings.object_store.present?
+        end
+        return redirect_to staff_upstream_mirror_settings_path, notice: "已暂停对象写入，已有文件继续可读。"
+      end
+
+      options = params.require(:object_store).permit(:endpoint, :region, :bucket, :access_key, :secret_key, :quota_gib, :enabled, :rebalance)
+      @settings.configure_objects!(options.to_h)
+      redirect_to staff_upstream_mirror_settings_path, notice: "连接验证成功，已保存对象存储配置。"
+    rescue ArgumentError, UpstreamMirror::Client::Error => error
+      redirect_to staff_upstream_mirror_settings_path, alert: error.message
+    end
+
+    def database_maintenance
+      @settings.update!(database_maintenance: params[:enabled] == "1")
+      UpstreamMirrorMaintenanceJob.perform_async
+      redirect_to staff_upstream_mirror_settings_path, notice: "已保存维护策略，已安排后台检查。"
+    end
+
     def cache_storage
       @settings.with_lock do
         mounts = parse_mounts(params[:cache_mounts].to_s)
@@ -115,12 +140,13 @@ module Staff
 
     def parse_mounts(text)
       mounts = text.lines.map(&:strip).reject(&:empty?).map do |line|
-        priority, reserve, mode, path = line.split("|", 4).map(&:strip)
-        unless priority&.match?(/\A\d{1,6}\z/) && reserve&.match?(/\A\d{1,6}\z/) &&
-               %w[写入 只读].include?(mode) && path && UpstreamMirror::Storage.valid_path?(path)
-          raise ArgumentError, "每行请填写「优先级 | 保留 GiB | 写入或只读 | 容器绝对路径」。路径须为规范的绝对路径。"
+        fields = line.split("|", 4).map(&:strip)
+        fields.shift if fields.size == 4 && fields.first.match?(/\A\d+\z/)
+        reserve, mode, path = fields
+        unless reserve&.match?(/\A\d{1,6}\z/) && %w[写入 只读].include?(mode) && path && UpstreamMirror::Storage.valid_path?(path)
+          raise ArgumentError, "每行请填写「保留 GiB | 写入或只读 | 容器绝对路径」。"
         end
-        { "priority" => priority.to_i, "reserve_gib" => reserve.to_i, "enabled" => mode == "写入", "path" => path }
+        { "reserve_gib" => reserve.to_i, "enabled" => mode == "写入", "path" => path }
       end
       raise ArgumentError, "同一路径只能配置一次。" unless mounts.pluck("path").uniq.size == mounts.size
 

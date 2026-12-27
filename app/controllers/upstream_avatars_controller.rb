@@ -7,7 +7,12 @@ class UpstreamAvatarsController < ApplicationController
   def show
     user = User.where.not(upstream_id: nil).find(params[:id])
     path = UpstreamMirror::Avatars.path_for(user, fetch: UpstreamMirror::Client.enabled?)
-    if path
+    if path.is_a?(UpstreamMirror::ObjectStore::Asset)
+      mime = UpstreamMirror::MediaCache::TYPES.fetch(File.extname(path.key).delete_prefix("."), "application/octet-stream")
+      response.headers["Content-Length"] = path.bytes.to_s
+      response.headers["Content-Type"] = mime
+      self.response_body = Enumerator.new { |stream| path.store.read(path) { |chunk| stream << chunk } }
+    elsif path
       send_file path, type: Marcel::MimeType.for(Pathname.new(path)), disposition: "inline"
     elsif user.upstream_profile_checked_at? && user.upstream_profile["avatar_id"].blank?
       initials(user)

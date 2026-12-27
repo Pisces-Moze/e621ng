@@ -3,7 +3,7 @@
 module UpstreamMirrorHelper
   def mirror_thumbnail(post, restricted: nil)
     cache = UpstreamMirror::MediaCache.new(post)
-    return unless cache.local_path(:preview) || post.cached_at || (post.upstream_state == "available" && post.preview_url)
+    return unless cache.cached_asset(:preview) || post.cached_at || (post.upstream_state == "available" && post.preview_url)
 
     staff_upstream_mirror_media_path(post.upstream_id, "preview")
   end
@@ -17,7 +17,7 @@ module UpstreamMirrorHelper
                     when :deleted then ["上游已删除", "M10 11l4 4m0-4-4 4"]
                     else ["上游暂未找到，等待复查", "M9 13h6"]
                     end
-    local = post.cached_at.present? && UpstreamMirror::MediaCache.new(post, storage: mirror_badge_storage).local_path(:original).present?
+    local = post.cached_at.present? && UpstreamMirror::MediaCache.new(post, storage: mirror_badge_storage).cached_asset(:original).present?
     badges = [
       mirror_badge("#{cloud} #{symbol}", label, status == :available),
       mirror_badge("M4 14h16v5H4z M4 14l3-8h10l3 8 M7 16.5h.01", local ? "本站已缓存原件" : "本站暂无原件", local),

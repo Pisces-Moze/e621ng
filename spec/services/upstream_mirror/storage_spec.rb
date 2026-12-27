@@ -30,7 +30,7 @@ RSpec.describe UpstreamMirror::Storage do
     end
   end
 
-  it "skips higher-priority disks below their reserve and still searches read-only disks" do
+  it "skips disks below their reserve and still searches read-only disks" do
     Dir.mktmpdir do |root|
       primary = File.join(root, "primary")
       secondary = File.join(root, "secondary")
@@ -47,9 +47,30 @@ RSpec.describe UpstreamMirror::Storage do
       allow(storage).to receive(:space).with(primary).and_return(available: 1.gigabyte + 500)
       allow(storage).to receive(:space).with(secondary).and_return(available: 1.gigabyte + 1500)
 
-      expect(storage.paths).to eq([archive, primary, secondary])
+      allow(storage).to receive(:volumes).and_return(storage.mounts.each_with_index.to_h { |row, i| [i, [row]] })
+      expect(storage.paths).to contain_exactly(archive, primary, secondary)
       expect(storage.allocate(1000) { |path, budget| [path, budget] }).to eq([secondary, 1000])
       expect { storage.allocate(1600) { raise "unexpected allocation" } }.to raise_error(UpstreamMirror::Client::Unavailable)
+    end
+  end
+
+  it "counts bind mounts once and applies the largest reserve regardless of legacy priority" do
+    Dir.mktmpdir do |root|
+      second = File.join(root, "other")
+      FileUtils.mkdir_p(second)
+      allow(described_class).to receive(:default_path).and_return(root)
+      storage = described_class.new(double(cache_mounts: [
+        { "path" => root, "priority" => 10, "reserve_gib" => 0, "enabled" => true },
+        { "path" => second, "priority" => 500, "reserve_gib" => 8, "enabled" => true },
+      ]))
+      allow(storage).to receive(:mounted?).and_return(true)
+      allow(storage).to receive(:space).and_return(total: 100.gigabytes, available: 9.gigabytes)
+      expect(storage.candidates.size).to eq(1)
+      expect(storage.candidates.first[:paths]).to contain_exactly(root, second)
+      expect(storage.candidates(2.gigabytes)).to be_empty
+      storage.allocate(700.megabytes) do
+        expect { storage.allocate(700.megabytes) }.to raise_error(UpstreamMirror::Client::Unavailable)
+      end
     end
   end
 end

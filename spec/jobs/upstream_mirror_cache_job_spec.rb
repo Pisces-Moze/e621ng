@@ -16,9 +16,9 @@ RSpec.describe UpstreamMirrorCacheJob do
     client = instance_double(UpstreamMirror::Client)
     allow(UpstreamMirror::Client).to receive(:new).and_return(client)
     allow(client).to receive(:media).and_raise(UpstreamMirror::Client::Unavailable, "temporary failure")
-    storage = instance_double(UpstreamMirror::Storage, paths: [])
+    storage = instance_double(UpstreamMirror::Storage, find: nil)
     allow(UpstreamMirror::Storage).to receive(:new).and_return(storage)
-    allow(storage).to receive(:allocate).and_raise(UpstreamMirror::Client::Unavailable, "disk unavailable")
+    allow(storage).to receive(:write).and_raise(UpstreamMirror::Client::Unavailable, "disk unavailable")
 
     freeze_time do
       described_class.new.perform(mirror.id, mirror.media_identity, "original")
@@ -34,7 +34,7 @@ RSpec.describe UpstreamMirrorCacheJob do
     travel_to 5.minutes.from_now do
       cache = UpstreamMirror::MediaCache.new(mirror)
       allow(UpstreamMirror::MediaCache).to receive(:new).and_return(cache)
-      allow(cache).to receive(:local_path).and_return("/cached.png")
+      allow(cache).to receive(:cached_asset).and_return("/cached.png")
       described_class.new.perform(mirror.id, mirror.media_identity)
       expect(mirror.reload).to have_attributes(media_attempts: 0, media_retry_at: nil, media_error: nil, preview_error: nil)
     end
@@ -61,7 +61,8 @@ RSpec.describe UpstreamMirrorCacheJob do
       path = File.join(root, relative)
       FileUtils.mkdir_p(File.dirname(path))
       FileUtils.cp(source, path)
-      storage = instance_double(UpstreamMirror::Storage, paths: [root])
+      allow(UpstreamMirror::Storage).to receive(:default_path).and_return(root)
+      storage = UpstreamMirror::Storage.new(nil)
       allow(UpstreamMirror::Storage).to receive(:new).and_return(storage)
       allow(storage).to receive(:allocate).and_yield(root, 100_000)
 
@@ -83,7 +84,8 @@ RSpec.describe UpstreamMirrorCacheJob do
       folder = File.join(root, "public", checksum.first(2))
       FileUtils.mkdir_p(folder)
       FileUtils.cp(source, File.join(folder, "#{checksum}-original.png"))
-      storage = instance_double(UpstreamMirror::Storage, paths: [root])
+      allow(UpstreamMirror::Storage).to receive(:default_path).and_return(root)
+      storage = UpstreamMirror::Storage.new(nil)
       allow(UpstreamMirror::Storage).to receive(:new).and_return(storage)
       allow(storage).to receive(:allocate).and_yield(root, 100_000)
       client = instance_double(UpstreamMirror::Client)
@@ -108,8 +110,9 @@ RSpec.describe UpstreamMirrorCacheJob do
       FileUtils.mkdir_p(folder)
       path = File.join(folder, "#{checksum}-original.png")
       File.binwrite(path, original.byteslice(0, 8))
-      storage = instance_double(UpstreamMirror::Storage, paths: [root])
-      allow(storage).to receive(:allocate).with(original.bytesize).and_yield(root, original.bytesize)
+      allow(UpstreamMirror::Storage).to receive(:default_path).and_return(root)
+      storage = UpstreamMirror::Storage.new(nil)
+      allow(storage).to receive(:allocate).with(original.bytesize, kind: :original).and_yield(root, original.bytesize)
       response = instance_double(Net::HTTPOK)
       allow(response).to receive(:read_body).and_yield(original)
       client = instance_double(UpstreamMirror::Client)

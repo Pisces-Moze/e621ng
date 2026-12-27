@@ -1,7 +1,7 @@
 <% content_for(:page_title) { "作品 ##{@post.upstream_id}" } %>
 <% content_for(:html_header) { stylesheet_link_tag "/upstream-mirror.css" } %>
 <% restricted = @restricted ? "1" : nil %>
-<% original = @media.local_path(:original) || (!@restricted && @post.upstream_state == "available" && @post.original_url) %>
+<% original = @media.cached_asset(:original) || (!@restricted && @post.upstream_state == "available" && @post.original_url) %>
 <% download_url = staff_upstream_mirror_media_path(@post.upstream_id, "original", download: "1") %>
 
 <section class="mirror">

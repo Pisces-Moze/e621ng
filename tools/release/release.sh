@@ -172,7 +172,14 @@ deploy_rails() {
     [ "$code" = "200" ] && break
   done
   [ "$code" = "200" ] || { log "❌ 重启后站点仍不可用（$code）"; exit 8; }
-  append_record "rails" "container restart ok"
+  if [ "${RELEASE_SIDEKIQ:-0}" = 1 ]; then
+    local worker=e621ng-upstream-mirror-sidekiq
+    log "==> 重载后台任务 $worker"
+    docker restart --time 45 "$worker" >/dev/null
+    sleep 5
+    [ "$(docker inspect -f '{{.State.Running}}' "$worker")" = true ] || exit 8
+  fi
+  append_record "rails" "container restart ok, sidekiq=${RELEASE_SIDEKIQ:-0}"
   log "✅ rails 重启完成"
 }
 

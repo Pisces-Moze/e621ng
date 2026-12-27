@@ -6,6 +6,6 @@
 # Use this to limit dissemination of sensitive information.
 # See the ActiveSupport::ParameterFilter documentation for supported notations and behaviors.
 Rails.application.config.filter_parameters += SensitiveParams.to_rails_filters
-Rails.application.config.filter_parameters << :upstream_api_key
+Rails.application.config.filter_parameters += %i[upstream_api_key access_key secret_key object_store]
 # Invitation codes are bearer credentials for registration.
 Rails.application.config.filter_parameters += %i[invite_code code_digest]

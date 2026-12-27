@@ -186,7 +186,7 @@
 <section class="adm-card">
   <header class="adm-card-head">
     <h2>缓存盘与容量</h2>
-    <span class="adm-card-meta">数字越小越先写入</span>
+    <span class="adm-card-meta">按可用空间自动分配</span>
   </header>
   <div class="adm-card-body">
     <div class="adm-table-wrap">
@@ -194,7 +194,7 @@
         <thead>
           <tr>
             <th>容器路径</th>
-            <th>优先级</th>
+            <th>原件写入占比（预计）</th>
             <th>剩余</th>
             <th>总容量</th>
             <th>保留</th>
@@ -202,16 +202,23 @@
           </tr>
         </thead>
         <tbody>
+          <%
+            placement_share = lambda do |target|
+              row = @placements.find { |item| item[:paths].include?(target) }
+              row ? number_to_percentage(100.0 * row[:score] / @placements.sum { |item| item[:score] } / row[:paths].size, precision: 1) : "0%"
+            end
+          %>
           <% @storage.mounts.each do |mount| %>
             <% path = mount.fetch("path") %>
             <% space = @storage.space(path) %>
+            <% eligible = @placements.any? { |item| item[:paths].include?(path) } %>
             <tr>
               <td><code><%= path %></code></td>
-              <td><%= mount.fetch("priority") %></td>
+              <td><%= placement_share.call(path) %></td>
               <td><%= space ? number_to_human_size(space.fetch(:available)) : "—" %></td>
               <td><%= space ? number_to_human_size(space.fetch(:total)) : "—" %></td>
               <td><%= mount.fetch("reserve_gib") %> GiB</td>
-              <td><%= space ? (mount["enabled"] ? "写入" : "只读") : "未挂载或不可用" %></td>
+              <td><%= space ? (mount["enabled"] ? (eligible ? "自动写入" : "保留空间不足") : "只读") : "未挂载或不可用" %></td>
             </tr>
           <% end %>
         </tbody>
@@ -220,12 +227,80 @@
 
     <%= form_with url: cache_storage_staff_upstream_mirror_settings_path, method: :patch do %>
       <div class="adm-field" style="margin-top: 1rem">
-        <%= label_tag :cache_mounts, "一行一个缓存盘，格式为「优先级 | 保留 GiB | 写入或只读 | 容器路径」" %>
-        <% lines = @storage.mounts.map { |mount| [mount["priority"], mount["reserve_gib"], mount["enabled"] ? "写入" : "只读", mount["path"]].join(" | ") } %>
+        <%= label_tag :cache_mounts, "一行一个缓存盘，格式为「保留 GiB | 写入或只读 | 容器路径」" %>
+        <% lines = @storage.mounts.map { |mount| [mount["reserve_gib"], mount["enabled"] ? "写入" : "只读", mount["path"]].join(" | ") } %>
         <%= text_area_tag :cache_mounts, lines.join("\n"), rows: 5, cols: 75, spellcheck: false %>
       </div>
-      <p class="adm-hint">数字越小越先写入。空间不够会尝试下一块盘。只读和移除的目录仍可提供原有缓存。新盘须先挂载到容器，例如 <code><%= UpstreamMirror::Storage.mount_base %>/disk1</code>。</p>
+      <p class="adm-hint">同一文件系统的目录共享容量，采用其中最大的保留值。分配时还会扣除正在写入的预留量。只读和移除的目录仍可提供原有缓存。新盘须先挂载到容器，例如 <code><%= UpstreamMirror::Storage.mount_base %>/disk1</code>。</p>
       <div class="adm-form-actions"><%= submit_tag "保存缓存盘配置" %></div>
+    <% end %>
+  </div>
+</section>
+
+<section class="adm-card">
+  <header class="adm-card-head">
+    <h2>对象存储</h2>
+    <span class="adm-card-meta">S3 兼容 · 私有桶</span>
+  </header>
+  <div class="adm-card-body">
+    <% config = @settings.object_store %>
+    <% if (store = @storage.object_store) %>
+      <p><strong><%= store.enabled? ? "自动写入" : (config["enabled"] ? "连接异常，暂停写入两分钟" : "只读") %></strong>
+        · 本站已用 <%= number_to_human_size(@settings.object_usage.values.sum) %> / <%= config["quota_gib"] %> GiB
+        · 预计原件写入占比 <%= placement_share.call("s3") %></p>
+      <% if config["enabled"] %>
+        <%= button_to "暂停对象写入", object_storage_staff_upstream_mirror_settings_path, method: :patch, params: { pause_objects: "1" } %>
+      <% end %>
+    <% end %>
+    <%= form_with url: object_storage_staff_upstream_mirror_settings_path, scope: :object_store, method: :patch do |f| %>
+      <div class="adm-fields">
+        <div class="adm-field"><%= f.label :endpoint, "HTTPS 端点" %>
+          <%= f.url_field :endpoint, value: config["endpoint"], required: true, placeholder: "https://s3.us-east-1.amazonaws.com" %></div>
+        <div class="adm-field"><%= f.label :bucket, "存储桶" %>
+          <%= f.text_field :bucket, value: config["bucket"], required: true %></div>
+        <div class="adm-field"><%= f.label :region, "区域" %>
+          <%= f.text_field :region, value: config["region"], required: true, placeholder: "us-east-1 / auto" %></div>
+        <div class="adm-field"><%= f.label :quota_gib, "本站配额（GiB）" %>
+          <%= f.number_field :quota_gib, value: config["quota_gib"], min: 1, max: 10000000, required: true %></div>
+        <% { access_key: "访问密钥 ID", secret_key: "私密密钥" }.each do |key, label| %>
+          <div class="adm-field"><%= f.label key, label %>
+            <%= f.password_field key, autocomplete: "new-password", required: config.empty?, placeholder: config.empty? ? "" : "留空沿用" %></div>
+        <% end %>
+      </div>
+      <p class="adm-hint">请使用专用私有桶。保存时会写入并读回一个小型校验对象。首次绑定后锁定桶和端点。新增缓存自动分配，原有文件留在原处。</p>
+      <p><%= f.check_box :rebalance, checked: config["rebalance"] == true %> <%= f.label :rebalance, "低空间时自动转存旧原件（完整读回验证后删除本地副本）" %></p>
+      <p class="adm-hint">仅处理可写盘上已缓存超过 7 天、上游仍可用的公开目录原件。每 5 分钟最多 4 件，可能产生存储和流量费用。暂停对象写入也会暂停转存。</p>
+      <% if config["rebalance"] && (report = Rails.cache.read(UpstreamMirrorRebalanceJob::CACHE_KEY)) %>
+        <p>最近一次检查 · <%= report[:at].in_time_zone("Asia/Shanghai").strftime("%F %R") %> · <%= report[:result] %></p>
+      <% end %>
+      <%= f.hidden_field :enabled, value: "1" %>
+      <div class="adm-form-actions"><%= f.submit "验证并启用" %></div>
+    <% end %>
+  </div>
+</section>
+
+<section class="adm-card">
+  <header class="adm-card-head"><h2>数据库维护</h2>
+    <span class="adm-card-meta"><%= @maintenance ? @maintenance[:at].in_time_zone("Asia/Shanghai").strftime("%F %R") : "等待首次检查" %></span>
+  </header>
+  <div class="adm-card-body">
+    <% if @maintenance %>
+      <p><%= number_to_human_size(@maintenance[:size]) if @maintenance[:size] %> · <%= @maintenance[:result] %></p>
+      <div class="adm-table-wrap"><table class="striped">
+        <thead><tr><th>表</th><th>含索引</th><th>估计有效行</th><th>估计旧行</th><th>上次分析后变更</th></tr></thead>
+        <tbody>
+          <% Array(@maintenance[:tables]).each do |row| %>
+            <tr><td><code><%= row["relname"] %></code></td><td><%= number_to_human_size(row["bytes"]) %></td>
+              <% %w[n_live_tup n_dead_tup n_mod_since_analyze].each do |key| %><td><%= number_with_delimiter(row[key]) %></td><% end %>
+            </tr>
+          <% end %>
+        </tbody>
+      </table></div>
+    <% end %>
+    <p class="adm-hint">每小时检查一次，繁忙时跳过。每轮最多维护一张表，释放的空间供数据库复用。关闭后仅监测，保留 PostgreSQL 自带的自动维护。</p>
+    <%= form_with url: database_maintenance_staff_upstream_mirror_settings_path, method: :patch do %>
+      <%= check_box_tag :enabled, "1", @settings.database_maintenance? %> <%= label_tag :enabled, "自动更新统计并回收旧行" %>
+      <div class="adm-form-actions"><%= submit_tag "保存并检查" %></div>
     <% end %>
   </div>
 </section>

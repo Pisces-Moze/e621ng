@@ -39,6 +39,31 @@ class UpstreamMirrorSetting < ApplicationRecord
     update!(username: username, encrypted_credentials: encryptor.encrypt_and_sign(credentials, purpose: "upstream_mirror"))
   end
 
+  def object_credentials
+    encryptor.decrypt_and_verify(object_store.fetch("credentials"), purpose: "mirror_s3")
+  end
+
+  def configure_objects!(options)
+    config = UpstreamMirror::ObjectStore.configuration(options, object_store)
+    keys = options.values_at("access_key", "secret_key")
+    if keys.all?(&:present?)
+      config["credentials"] = encryptor.encrypt_and_sign(keys, purpose: "mirror_s3")
+    elsif keys.any?(&:present?) || config["endpoint"] != object_store["endpoint"] || object_store.empty?
+      raise ArgumentError, "请同时填写访问密钥和私密密钥。"
+    else
+      config["credentials"] = object_store.fetch("credentials")
+    end
+    candidate = dup
+    candidate.object_store = config
+    UpstreamMirror::ObjectStore.new(candidate).verify!
+    with_lock do
+      if object_store.present? && UpstreamMirror::ObjectStore.location(config) != UpstreamMirror::ObjectStore.location(object_store)
+        raise ArgumentError, "请使用原存储桶和端点，以便继续读取已存对象。"
+      end
+      update!(object_store: config)
+    end
+  end
+
   def account_scope
     username.to_s.downcase
   end

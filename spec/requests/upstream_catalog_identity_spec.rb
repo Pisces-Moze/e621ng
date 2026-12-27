@@ -16,7 +16,7 @@ RSpec.describe "Upstream catalog identity" do
     Tempfile.create(["preview", ".jpg"]) do |file|
       file.write("cached thumbnail")
       file.flush
-      cache = instance_double(UpstreamMirror::MediaCache, local_path: file.path, type: "image/jpeg")
+      cache = instance_double(UpstreamMirror::MediaCache, cached_asset: file.path, type: "image/jpeg")
       allow(UpstreamMirror::MediaCache).to receive(:new).and_return(cache)
       path = upstream_mirror_media_path(video.id, "preview")
       get path
@@ -93,6 +93,24 @@ RSpec.describe "Upstream catalog identity" do
     expect(response).to redirect_to(mirror.original_url)
   end
 
+  it "streams private object ranges without exposing the bucket URL" do
+    sign_in_as CurrentUser.user
+    allow(UpstreamMirror::Client).to receive(:enabled?).and_return(true)
+    image = create(:post, rating: "s")
+    UpstreamMirrorPost.create!(upstream_id: 8_765_437, native_post: image, md5: image.md5, rating: "s",
+                               file_ext: "mp4", file_size: 10, upstream_state: "deleted", cached_at: Time.current)
+    store = instance_double(UpstreamMirror::ObjectStore)
+    asset = UpstreamMirror::ObjectStore::Asset.new(store, "public/aa/#{image.md5}-original.mp4", 10, "rev")
+    allow(UpstreamMirror::Storage).to receive(:new).and_return(instance_double(UpstreamMirror::Storage, find: asset))
+    expect(store).to receive(:read).with(asset, range: 2..4).and_yield("abc")
+    get upstream_mirror_media_path(image.id, "original"), headers: { "Range" => "bytes=2-4" }
+    expect(response).to have_http_status(:partial_content)
+    expect(response.headers["Content-Range"]).to eq("bytes 2-4/10")
+    expect(response.body).to eq("abc")
+    get upstream_mirror_media_path(image.id, "original"), headers: { "Range" => "bytes=42-" }
+    expect(response.status).to eq(416)
+  end
+
   it "creates and reuses 850px samples while serving the original separately" do
     sign_in_as CurrentUser.user
     allow(UpstreamMirror::Client).to receive(:enabled?).and_return(true)
@@ -110,9 +128,10 @@ RSpec.describe "Upstream catalog identity" do
       folder = File.join(root, "public", md5.first(2))
       FileUtils.mkdir_p(folder)
       File.rename(fixture, File.join(folder, "#{md5}-original.png"))
-      storage = instance_double(UpstreamMirror::Storage, paths: [root])
+      allow(UpstreamMirror::Storage).to receive(:default_path).and_return(root)
+      storage = UpstreamMirror::Storage.new(nil)
       allow(UpstreamMirror::Storage).to receive(:new).and_return(storage)
-      expect(storage).to receive(:allocate).once.and_yield(root, 100_000)
+      expect(storage).to receive(:allocate).twice.and_yield(root, 100_000)
 
       sample_url = upstream_mirror_media_path(image.id, "sample")
       get sample_url
