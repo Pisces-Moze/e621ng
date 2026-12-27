@@ -11,10 +11,11 @@ class UpstreamMirrorSetting < ApplicationRecord
     "tag_aliases" => ["标签别名", 100], "tag_implications" => ["标签关联", 100],
     "post_versions" => ["作品编辑历史", 100], "wiki_page_versions" => ["维基编辑历史", 100],
     "media_scan" => ["媒体巡检", 30], "media_retry" => ["媒体缓存重试", 20],
+    "sample_backfill" => ["850px 样图补齐", 8],
     "post_removal_reasons" => ["上游删除原因", 10], "post_status_recheck" => ["上游失联作品复查", 20]
   }.freeze
   SYNC_DEFAULT_LIMITS = { "help" => 3, "post_versions" => 30, "wiki_page_versions" => 30, "media_scan" => 4, "media_retry" => 6,
-                          "post_removal_reasons" => 3, "post_status_recheck" => 4 }.freeze
+                          "sample_backfill" => 2, "post_removal_reasons" => 3, "post_status_recheck" => 4 }.freeze
   SYNC_DEFAULT_INTERVALS = { "help" => 5, "post_versions" => 4, "wiki_page_versions" => 4, "post_status_recheck" => 3 }.freeze
 
   validates :idle_after_minutes, :idle_interval_minutes, numericality: { only_integer: true, in: 1..1440 }

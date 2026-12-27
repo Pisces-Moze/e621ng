@@ -157,6 +157,12 @@ Sidekiq.configure_server do |config| # rubocop:disable Metrics/BlockLength
   }
 
   if ENV["UPSTREAM_MIRROR_USER_AGENT"].present?
+    schedule["UpstreamMirrorSampleBackfillJob"] = {
+      "cron" => "* * * * *",
+      "class" => "UpstreamMirrorSampleBackfillJob",
+      "queue" => "low_prio",
+      "description" => "为已缓存的原件补齐 850px 样图",
+    }
     schedule["UpstreamMirrorRebalanceJob"] = {
       "cron" => "*/5 * * * *",
       "class" => "UpstreamMirrorRebalanceJob",

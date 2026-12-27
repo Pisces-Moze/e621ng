@@ -136,7 +136,10 @@ module UpstreamMirror
       FileUtils.mkdir_p(self.class.default_path)
       options = candidates(bytes, kind: kind)
       options.reject! { |row| !row[:path] } if local_only
-      options.sort_by { |row| -Math.log(1.0 - rand) / row[:score] }.each do |row|
+      options.sort_by do |row|
+        prefer_cos = %i[sample sample_webp].include?(kind) && !row[:path]
+        prefer_cos ? -1 : -Math.log(1.0 - rand) / row[:score]
+      end.each do |row|
         path = row[:path]
         if path
           reservation = reserve(path, row[:floor], bytes)
@@ -161,7 +164,7 @@ module UpstreamMirror
       raise Client::Unavailable, "无可用缓存空间，请检查磁盘保留量、对象存储配额或连接。"
     end
 
-    def write(relative, bytes, kind:)
+    def write(relative, bytes, kind:, after_store: nil)
       allocate(bytes, kind: kind) do |root, budget|
         directory = root ? File.dirname(File.join(root, relative)) : staging_directory
         FileUtils.mkdir_p(directory)
@@ -169,13 +172,24 @@ module UpstreamMirror
           yield(file, budget)
           file.flush
           raise Client::Unavailable, "文件大小超出预留空间。" unless file.size.between?(1, budget)
-          if root
-            File.rename(file.path, File.join(root, relative))
-          else
-            upload_or_fallback(relative, file)
-          end
+          destination = File.join(root, relative) if root
+          result = root ? File.rename(file.path, destination) : upload_or_fallback(relative, file)
+          after_store&.call(destination || file.path)
+          result
         end
       end
+    end
+
+    # A generated sample already has a local file. Don't stage another copy.
+    def upload_sample!(relative, file)
+      return if object_store.find(relative)
+
+      reservation = reserve(nil, 0, file.size)
+      raise Client::Unavailable, "样图上传暂不可用或对象存储配额不足。" unless reservation
+
+      object_store.prime(object_store.upload!(relative, file), file)
+    ensure
+      reservation&.first&.close!
     end
 
     def pressured_paths
@@ -209,6 +223,7 @@ module UpstreamMirror
         digest = Digest::SHA256.new
         object_store.read(asset, fresh: true) { |chunk| digest.update(chunk) }
         return unless File.identical?(file, path) && Digest::SHA256.file(path).hexdigest == digest.hexdigest
+        MediaCache.new(post, storage: self).prewarm_samples(path)
         return unless @settings.reload.object_store.values_at("enabled", "rebalance") == [true, true]
         return unless post.media_identity_scope.where(upstream_state: "available", account_scope: "", archive_key: "").exists?
         return unless self.class.new(@settings).pressured_paths.any? { |root| path == File.join(root, relative) }

@@ -48,7 +48,7 @@ module UpstreamMirror
       Client.media_url(url, md5: @post.md5, original: kind == :original)
     end
 
-    def cache_media!(kind, raise_errors: false)
+    def cache_media!(kind, raise_errors: false, prewarm: true)
       current = @post.upstream_state == "available" && @post.archive_key.blank?
       fallback = kind == :preview && (!current || !source(:preview) || @post.media_health.dig("preview", "state") == "missing")
       return unless (current && source(kind)) || (fallback && cached_asset(:original))
@@ -63,7 +63,7 @@ module UpstreamMirror
       if fallback
         generate_preview!
       else
-        copy!(kind)
+        copy!(kind, prewarm: prewarm)
       end
       report(kind, nil, 0, nil) if @post["#{prefix}_error"].present?
       cached_asset(kind)
@@ -117,6 +117,38 @@ module UpstreamMirror
       webp&.close!
     end
 
+    # Called only after committing a verified original. A derivative failure
+    # must never invalidate the original or trigger another upstream download.
+    def prewarm_samples(path = nil)
+      prepare_samples!(path)
+    rescue StandardError => error
+      Rails.logger.warn("Mirror sample post=#{@post.id} failed: #{error.class}")
+      begin
+        UpstreamMirrorSampleJob.perform_in(3.minutes, @post.id, @post.media_identity, true)
+      rescue StandardError => queue_error
+        Rails.logger.warn("Mirror sample retry post=#{@post.id} deferred: #{queue_error.class}")
+      end
+      :failed
+    end
+
+    def prepare_samples!(path = nil)
+      return unless SAMPLE_EXTENSIONS.include?(@post.file_ext) && relative_path(:sample)
+      return unless storage.object_store&.enabled?
+      native = @post.native_post
+      return if @post.native_post_id && !(native && native.md5 == @post.md5 && native.has_sample?)
+      missing = SAMPLE_KINDS.reject { |kind| storage.object_store.find(relative_path(kind)) }
+      return if missing.empty? || !@post.media_identity_scope.exists?
+
+      if path
+        generate_samples!(path, missing)
+      elsif (original = cached_asset(:original))
+        storage.with_file(original) do |source|
+          verify_original!(source)
+          generate_samples!(source, missing)
+        end
+      end
+    end
+
     def persist_samples!
       SAMPLE_KINDS.each do |kind|
         key = pending_key(kind)
@@ -131,6 +163,25 @@ module UpstreamMirror
     end
 
     private
+
+    def generate_samples!(path, missing)
+      return if @post.file_ext == "png" && ApngInspector.is_animated?(path)
+      return if @post.file_ext == "webp" && WebpInspector.is_animated?(path)
+
+      dimensions = ImageSampler.oriented_dimensions(path)
+      return if ImageSampler.calc_dimensions_for_sample(*dimensions).first >= 1
+
+      pair = ImageSampler.sample(path, dimensions)
+      files = { sample: pair.fetch(:jpg), sample_webp: pair.fetch(:webp) }
+      return unless @post.media_identity_scope.exists?
+
+      missing.each do |kind|
+        storage.upload_sample!(relative_path(kind), files.fetch(kind))
+      end
+      :uploaded
+    ensure
+      pair&.each_value(&:close!)
+    end
 
     def pending_key(kind)
       ["mirror-sample-v1", relative_path(kind)]
@@ -174,7 +225,7 @@ module UpstreamMirror
         end
       end
 
-      original = cache_media!(:original, raise_errors: true)
+      original = cache_media!(:original, raise_errors: true, prewarm: false)
       storage.with_file(original, &block) if original
     end
 
@@ -261,13 +312,14 @@ module UpstreamMirror
                 "#{@post.md5}-#{kind}#{extension}")
     end
 
-    def copy!(kind)
+    def copy!(kind, prewarm:)
       relative = relative_path(kind)
       return unless relative
 
       unless cached_asset(kind)
         bytes = kind == :preview ? MAX_PREVIEW_BYTES : @post.file_size
-        storage.write(relative, bytes, kind: kind) { |file, budget| download!(kind, file, budget) }
+        callback = method(:prewarm_samples) if kind == :original && prewarm
+        storage.write(relative, bytes, kind: kind, after_store: callback) { |file, budget| download!(kind, file, budget) }
       end
       column = kind == :preview ? :preview_cached_at : :cached_at
       @post.media_identity_scope.where(upstream_state: "available", column => nil).update_all(column => Time.current)

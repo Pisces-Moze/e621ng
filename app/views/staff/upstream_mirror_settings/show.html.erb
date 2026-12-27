@@ -136,14 +136,16 @@
           <tbody>
             <% UpstreamMirrorSetting::SYNC_STREAMS.each do |kind, (label, max)| %>
               <% state = @settings.sync_progress.fetch(kind, {}) %>
-              <% media_task = kind.in?(%w[media_scan media_retry post_status_recheck]) %>
+              <% media_task = kind.in?(%w[media_scan media_retry sample_backfill post_status_recheck]) %>
               <tr>
                 <td><%= f.label kind, label %></td>
                 <td><%= f.number_field kind, value: @settings.sync_limit(kind), min: 0, max: max, required: true %></td>
                 <td><%= f.number_field "#{kind}_interval", value: @settings.sync_interval(kind), min: 1, max: 1440, required: true, aria: { label: "#{label}同步间隔（分钟）" } %></td>
                 <td><%= f.number_field "#{kind}_rescan", value: @settings.sync_rescan_days(kind), min: 0, max: 365, required: true, aria: { label: "#{label}历史复扫周期（天）" } %></td>
                 <td>
-                  <% if media_task %>
+                  <% if kind == "sample_backfill" %>
+                    已检查 <%= number_with_delimiter(state["checked"].to_i) %> 件
+                  <% elsif media_task %>
                     不适用
                   <% elsif @snapshot %>
                     <%= number_with_delimiter(@snapshot.fetch(:counts).fetch(kind, 0)) %>
@@ -152,7 +154,9 @@
                   <% end %>
                 </td>
                 <td>
-                  <% if media_task %>
+                  <% if kind == "sample_backfill" %>
+                    已补齐 <%= number_with_delimiter(state["uploaded"].to_i) %> 件
+                  <% elsif media_task %>
                     不适用
                   <% elsif UpstreamMirror::ReferenceCatalog::ARCHIVES.include?(kind) %>
                     仅存同步记录
@@ -165,6 +169,8 @@
                 <td>
                   <% if @settings.sync_limit(kind).zero? %>
                     <span class="adm-badge is-warn">已暂停</span>
+                  <% elsif kind == "sample_backfill" && !@settings.object_store["enabled"] %>
+                    未启用对象存储
                   <% elsif state["error"].present? %>
                     <span class="adm-badge is-danger">待重试</span> <%= state["error"] %>
                   <% elsif (timestamp = state["last_sync"].presence || state["last_attempt"].presence) %>

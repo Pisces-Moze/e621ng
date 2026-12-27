@@ -19,7 +19,7 @@ class UpstreamMirrorRebalanceJob
     rows = UpstreamMirrorPost.public_catalog.current_identity.where(upstream_state: "available")
       .where("id > ? AND id <= ? AND cached_at < ?", cursor, cursor + 50_000, 7.days.ago)
       .where(file_size: 1..128.megabytes).order(:id).limit(80)
-      .select(:id, :file_size, :file_ext, :cached_at, :upstream_state, *UpstreamMirrorPost::MEDIA_IDENTITY).to_a
+      .select(:id, :native_post_id, :file_size, :file_ext, :cached_at, :upstream_state, *UpstreamMirrorPost::MEDIA_IDENTITY).to_a
     count = bytes = 0
     last = 0
     rows.each do |post|

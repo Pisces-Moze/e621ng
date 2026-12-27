@@ -125,14 +125,19 @@ module UpstreamMirror
     # Only the regular media write path can prime the cache. Offload always
     # reads back the entire remote object independently before unlinking.
     def prime(asset, file)
-      HOT.write(hot_key(asset), File.binread(file.path)) if asset.bytes <= HOT_LIMIT
+      if asset.bytes <= HOT_LIMIT
+        data = File.binread(file.path)
+        HOT.write(hot_key(asset), data)
+        # Sidekiq and the web workers don't share the process-local hot cache.
+        Rails.cache.write(hot_key(asset), data, expires_in: 10.minutes, compress: false) if shared_sample?(asset)
+      end
       asset
     end
 
     def read(asset, range: nil, fresh: false, &block)
       if !fresh && asset.bytes <= HOT_LIMIT
         key = hot_key(asset)
-        if (data = HOT.read(key))
+        if (data = HOT.read(key) || (shared_sample?(asset) && Rails.cache.read(key)))
           block.call(range ? data.byteslice(range) : data)
           return
         end
@@ -154,6 +159,10 @@ module UpstreamMirror
     end
 
     private
+
+    def shared_sample?(asset)
+      asset.bytes <= 768.kilobytes && asset.key.end_with?("-sample.jpg", "-sample_webp.webp")
+    end
 
     def hot_key(asset)
       ["cos-v1", @config["endpoint"], bucket, asset.key, asset.etag, asset.bytes]
